@@ -19,10 +19,12 @@
  */
 package com.flowingcode.vaadin.addons.chatassistant;
 
+import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
 import com.flowingcode.vaadin.addons.demo.DemoSource;
 import com.flowingcode.vaadin.addons.demo.SourcePosition;
+import com.vaadin.flow.component.avatar.Avatar;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.html.Span;
@@ -120,6 +122,19 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
             ev ->
                 chatAssistant.showFabMessage(
                     "Hi! Need help with this page? Ask me.", Duration.ofSeconds(8)));
+    // A message may carry who sends it and when, and do something else than opening the window
+    Button reply =
+        new Button(
+            "Show reply preview",
+            ev ->
+                chatAssistant.showFabMessage(
+                    FabMessage.builder()
+                        .text("I've checked your order. Could you confirm the address?")
+                        .avatar(new Avatar("Ana Pérez"))
+                        .senderName("Ana")
+                        .timeLabel("2 min ago")
+                        .onClick(() -> Notification.show("Open Ana's conversation"))
+                        .build()));
     chatAssistant.addFabMessageClosedListener(
         ev -> Notification.show("Message closed: " + ev.getReason()));
 
@@ -137,7 +152,7 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
         section("Size variants", small, large, defaultSize),
         section("Color variants", success, error, contrast, clearColors),
         section("Behavior", movable, resizable, indicators),
-        section("Message", greet),
+        section("Message", greet, reply),
         chatAssistant);
   }
 

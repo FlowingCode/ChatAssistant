@@ -81,7 +81,7 @@
     left: 0;
 }
 
-.fc-chat-assistant-fab-message-text,
+.fc-chat-assistant-fab-message-body,
 .fc-chat-assistant-fab-message-close {
     margin: 0;
     padding: 0;
@@ -92,10 +92,33 @@
     cursor: pointer;
 }
 
-.fc-chat-assistant-fab-message-text {
+.fc-chat-assistant-fab-message-body {
     flex: 1;
+    display: flex;
+    align-items: flex-start;
+    gap: var(--lumo-space-s, var(--vaadin-gap-s, 0.5rem));
+    min-width: 0;
     text-align: start;
+}
+
+.fc-chat-assistant-fab-message-avatar {
+    flex: none;
+}
+
+.fc-chat-assistant-fab-message-avatar vaadin-avatar {
+    --vaadin-avatar-size: 2.25em;
+}
+
+.fc-chat-assistant-fab-message-text {
+    display: block;
     white-space: pre-line;
+}
+
+.fc-chat-assistant-fab-message-meta {
+    display: block;
+    margin-top: 2px;
+    font-size: var(--lumo-font-size-xs, var(--aura-font-size-xs, 0.75rem));
+    color: var(--lumo-secondary-text-color, var(--vaadin-text-color-secondary, rgba(0, 0, 0, 0.6)));
 }
 
 .fc-chat-assistant-fab-message-close {
