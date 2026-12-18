@@ -223,6 +223,7 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
         } else {
             snapToBoundary();
         }
+        fcChatAssistantPlaceFabMessage(item);
     };
     window.addEventListener("resize", resizeHandler);
     const pageHideHandler = () => memory.touch();
@@ -305,6 +306,7 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     }
 
     item.addEventListener('pointerdown', (e) => {
+        if (fcChatAssistantFromFabMessage(e)) return;
         isDragging = fab.hasAttribute('movable') && fab.hasAttribute('anchored');
         if (!isDragging) return;
         fab.classList.add('dragging');
@@ -331,7 +333,11 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
         updatePosition();
     });
 
-    item.addEventListener('click', () => onFabClick());
+    item.addEventListener('click', (e) => {
+        if (!fcChatAssistantFromFabMessage(e)) onFabClick();
+    });
+    // The FAB settles after a drag or a resize with a transition; the message follows its final place
+    item.addEventListener('transitionend', () => fcChatAssistantPlaceFabMessage(item));
     item.addEventListener('pointerup', (e) => stopDragging(e));
     item.addEventListener('pointerleave', (e) => stopDragging(e));
     item.addEventListener('pointercancel', (e) => stopDragging(e));
@@ -394,6 +400,81 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
 
     updatePosition();
 };
+
+// Whether a pointer event comes from the message next to the FAB, which sits in the FAB's wrapper
+// but must neither drag nor toggle it.
+function fcChatAssistantFromFabMessage(e) {
+    return e.composedPath().some(el => el.classList?.contains('fc-chat-assistant-fab-message'));
+}
+
+// Puts the message next to the FAB on the side with more room: above or below it, and aligned with
+// its edge nearest the middle of the viewport, so it never leaves the screen.
+function fcChatAssistantPlaceFabMessage(item) {
+    const message = item.querySelector('.fc-chat-assistant-fab-message');
+    if (!message || message.hidden) {
+        return;
+    }
+    const rect = item.getBoundingClientRect();
+    message.toggleAttribute('below', rect.top < window.innerHeight - rect.bottom);
+    message.toggleAttribute('start', rect.left + rect.width / 2 < window.innerWidth / 2);
+}
+
+// Shows the message next to the FAB and runs out its time, which stops while the pointer or the
+// keyboard focus is on it. The server ignores a timeout whose generation is no longer the current
+// one, so a message that replaced another is not hidden by the time of the first.
+window.fcChatAssistantFabMessage = (root, item, message, durationRaw, generation) => {
+    if (!message.__fcFabMessage) {
+        message.__fcFabMessage = fcChatAssistantFabMessageTimer(root, message);
+    }
+    message.__fcFabMessage.start(Number(durationRaw), generation);
+    fcChatAssistantPlaceFabMessage(item);
+};
+
+function fcChatAssistantFabMessageTimer(root, message) {
+    let timer = null;
+    let remaining = 0;
+    let startedAt = 0;
+    let generation = 0;
+    let holds = 0;
+    const stop = () => {
+        if (timer) {
+            clearTimeout(timer);
+            timer = null;
+            remaining -= Date.now() - startedAt;
+        }
+    };
+    const run = () => {
+        if (!timer && holds === 0 && remaining > 0) {
+            startedAt = Date.now();
+            timer = setTimeout(() => {
+                timer = null;
+                remaining = 0;
+                root.$server?.onFabMessageTimeout(generation);
+            }, remaining);
+        }
+    };
+    const hold = () => {
+        holds++;
+        stop();
+    };
+    const release = () => {
+        holds = Math.max(0, holds - 1);
+        run();
+    };
+    message.addEventListener('pointerenter', hold);
+    message.addEventListener('pointerleave', release);
+    message.addEventListener('focusin', hold);
+    message.addEventListener('focusout', release);
+    return {
+        start(duration, current) {
+            stop();
+            generation = current;
+            remaining = duration;
+            (root.__fcCleanups = root.__fcCleanups || []).push(stop);
+            run();
+        },
+    };
+}
 
 // Moves the FAB back to the given corner, animating the transition like a drag-snap.
 window.fcChatAssistantResetPosition = (item, marginRaw, positionRaw) => {

@@ -32,6 +32,7 @@ import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
+import java.time.Duration;
 import java.time.LocalDateTime;
 
 @DemoSource(sourcePosition = SourcePosition.PRIMARY)
@@ -111,6 +112,17 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
                   "Resize hints visible: " + chatAssistant.isResizeIndicatorsVisible());
             });
 
+    // A short message next to the FAB, which goes away after a while, when the user dismisses it
+    // or when the chat window opens. Close the window first: no message is shown while it is open.
+    Button greet =
+        new Button(
+            "Show message",
+            ev ->
+                chatAssistant.showFabMessage(
+                    "Hi! Need help with this page? Ask me.", Duration.ofSeconds(8)));
+    chatAssistant.addFabMessageClosedListener(
+        ev -> Notification.show("Message closed: " + ev.getReason()));
+
     // Seed the conversation and open the window so the styling and resize hints are visible.
     chatAssistant.sendMessage(
         Message.builder()
@@ -125,6 +137,7 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
         section("Size variants", small, large, defaultSize),
         section("Color variants", success, error, contrast, clearColors),
         section("Behavior", movable, resizable, indicators),
+        section("Message", greet),
         chatAssistant);
   }
 

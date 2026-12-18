@@ -26,10 +26,13 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
+import com.flowingcode.vaadin.addons.chatassistant.ChatAssistant.FabMessageClosedEvent;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
 import com.vaadin.flow.component.button.ButtonVariant;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.Test;
 
 /**
@@ -228,5 +231,79 @@ public class ChatAssistantLogicTest {
         () -> chat.setFabPositionMemory(Duration.ofSeconds(Long.MAX_VALUE)));
     assertEquals(Duration.ofMinutes(2), chat.getFabPositionMemory());
     assertEquals("120000", chat.fab.getElement().getAttribute("position-memory"));
+  }
+
+  // FAB message ---------------------------------------------------------------
+
+  private static List<FabMessageClosedEvent.Reason> closings(ChatAssistant<Message> ca) {
+    List<FabMessageClosedEvent.Reason> reasons = new ArrayList<>();
+    ca.addFabMessageClosedListener(ev -> reasons.add(ev.getReason()));
+    return reasons;
+  }
+
+  @Test
+  public void showFabMessage_showsItWhileTheWindowIsClosed() {
+    ChatAssistant<Message> ca = newChatAssistant();
+
+    assertTrue(ca.showFabMessage("Need help?", Duration.ofSeconds(10)));
+    assertTrue(ca.isFabMessageVisible());
+  }
+
+  @Test
+  public void showFabMessage_isIgnoredWhileTheWindowIsOpen() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    ca.open();
+
+    assertFalse(ca.showFabMessage("Need help?", Duration.ofSeconds(10)));
+    assertFalse(ca.isFabMessageVisible());
+  }
+
+  @Test
+  public void showFabMessage_rejectsANonPositiveDuration() {
+    ChatAssistant<Message> ca = newChatAssistant();
+
+    assertThrows(IllegalArgumentException.class, () -> ca.showFabMessage("Hi", Duration.ZERO));
+  }
+
+  @Test
+  public void openingTheWindow_closesTheFabMessage() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    List<FabMessageClosedEvent.Reason> reasons = closings(ca);
+    ca.showFabMessage("Need help?", Duration.ofSeconds(10));
+
+    ca.open();
+
+    assertFalse(ca.isFabMessageVisible());
+    assertEquals(List.of(FabMessageClosedEvent.Reason.OPENED), reasons);
+  }
+
+  @Test
+  public void hideFabMessage_reportsOnlyAMessageOnScreen() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    List<FabMessageClosedEvent.Reason> reasons = closings(ca);
+    ca.showFabMessage("Need help?", Duration.ofSeconds(10));
+
+    ca.hideFabMessage();
+    ca.hideFabMessage();
+
+    assertEquals(List.of(FabMessageClosedEvent.Reason.HIDDEN), reasons);
+  }
+
+  /** The time of a replaced message must not hide the one that replaced it */
+  @Test
+  public void fabMessageTimeout_ofAReplacedMessageIsIgnored() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    List<FabMessageClosedEvent.Reason> reasons = closings(ca);
+    ca.showFabMessage("First", Duration.ofSeconds(10));
+    ca.showFabMessage("Second", Duration.ofSeconds(10));
+
+    ca.onFabMessageTimeout(0);
+    assertTrue(ca.isFabMessageVisible());
+
+    ca.onFabMessageTimeout(1);
+    assertFalse(ca.isFabMessageVisible());
+    assertEquals(
+        List.of(FabMessageClosedEvent.Reason.HIDDEN, FabMessageClosedEvent.Reason.TIMEOUT),
+        reasons);
   }
 }
