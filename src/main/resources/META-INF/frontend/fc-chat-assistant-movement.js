@@ -420,8 +420,8 @@ function fcChatAssistantPlaceFabMessage(item) {
 }
 
 // Shows the message next to the FAB and runs out its time, which stops while the pointer or the
-// keyboard focus is on it. The server ignores a timeout whose generation is no longer the current
-// one, so a message that replaced another is not hidden by the time of the first.
+// keyboard focus is on it. The server ignores a timeout or a click whose generation is no longer
+// the current one, so a message that replaced another is neither hidden nor activated by the first.
 window.fcChatAssistantFabMessage = (root, item, message, durationRaw, generation) => {
     if (!message.__fcFabMessage) {
         message.__fcFabMessage = fcChatAssistantFabMessageTimer(root, message);
@@ -461,6 +461,9 @@ function fcChatAssistantFabMessageTimer(root, message) {
         holds = Math.max(0, holds - 1);
         run();
     };
+    // The server ignores the click of a message that has since been replaced
+    message.querySelector('.fc-chat-assistant-fab-message-body')
+        ?.addEventListener('click', () => root.$server?.onFabMessageActivated(generation));
     message.addEventListener('pointerenter', hold);
     message.addEventListener('pointerleave', release);
     message.addEventListener('focusin', hold);

@@ -20,6 +20,7 @@
 package com.flowingcode.vaadin.addons.chatassistant;
 
 import com.flowingcode.vaadin.addons.chatassistant.model.ChatAssistantMode;
+import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabPosition;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
@@ -58,6 +59,7 @@ import com.vaadin.flow.dom.Style.AlignItems;
 import com.vaadin.flow.dom.Style.AlignSelf;
 import com.vaadin.flow.dom.Style.Display;
 import com.vaadin.flow.dom.Style.Position;
+import com.vaadin.flow.function.SerializableRunnable;
 import com.vaadin.flow.function.SerializableSupplier;
 import com.vaadin.flow.shared.Registration;
 import java.io.IOException;
@@ -72,6 +74,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.Builder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -188,9 +192,14 @@ public class ChatAssistant<T extends Message> extends Div {
 
   // A short message next to the FAB; its text opens the chat window, and its button dismisses it
   private final Div fabMessage = new Div();
-  private final NativeButton fabMessageText = new NativeButton();
+  // The whole message but its close button activates it
+  private final NativeButton fabMessageBody = new NativeButton();
+  private final Div fabMessageAvatar = new Div();
+  private final Span fabMessageText = new Span();
+  private final Span fabMessageMeta = new Span();
   private final NativeButton fabMessageClose = new NativeButton("\u00d7");
-  private boolean fabMessageVisible;
+  // The message on screen, or null
+  private FabMessage currentFabMessage;
   // Tells the timeout of the message on screen from those of the messages it replaced
   private int fabMessageGeneration = 0;
 
@@ -586,11 +595,15 @@ public class ChatAssistant<T extends Message> extends Div {
     fabMessage.addClassName(FAB_MESSAGE_CLASS);
     fabMessage.getElement().setAttribute("role", "status");
     fabMessage.getElement().setAttribute("hidden", true);
+    fabMessageBody.addClassName(FAB_MESSAGE_CLASS + "-body");
+    fabMessageAvatar.addClassName(FAB_MESSAGE_CLASS + "-avatar");
     fabMessageText.addClassName(FAB_MESSAGE_CLASS + "-text");
+    fabMessageMeta.addClassName(FAB_MESSAGE_CLASS + "-meta");
     fabMessageClose.addClassName(FAB_MESSAGE_CLASS + "-close");
     fabMessageClose.getElement().setAttribute("aria-label", DEFAULT_FAB_MESSAGE_CLOSE_LABEL);
-    fabMessage.add(fabMessageText, fabMessageClose);
-    fabMessageText.addClickListener(ev -> open());
+    fabMessageBody.add(
+        fabMessageAvatar, new Div(fabMessageText, fabMessageMeta));
+    fabMessage.add(fabMessageBody, fabMessageClose);
     fabMessageClose.addClickListener(
         ev -> closeFabMessage(FabMessageClosedEvent.Reason.DISMISSED, true));
     fabMessage
@@ -602,37 +615,57 @@ public class ChatAssistant<T extends Message> extends Div {
   }
 
   /**
-   * Shows a short message next to the FAB, like a speech bubble, for the given time. The time stops
-   * running while the pointer or the keyboard focus is on the message. Clicking the message opens
-   * the chat window, and its close button or Escape dismisses it. A message shown while another is
-   * on screen replaces it, and opening the chat window hides it. Nothing is shown while the chat
-   * window is open.
+   * Shows a short message next to the FAB, like a speech bubble, for the given time.
    *
    * @since 5.3.0
    * @param text the text of the message
    * @param duration how long the message stays on screen; must be positive
    * @return whether the message is shown
+   * @see #showFabMessage(FabMessage)
    */
   public boolean showFabMessage(String text, Duration duration) {
-    Objects.requireNonNull(text, "The text cannot be null");
     Objects.requireNonNull(duration, "The duration cannot be null");
-    if (duration.isNegative() || duration.isZero()) {
-      throw new IllegalArgumentException("The duration must be positive");
-    }
+    return showFabMessage(FabMessage.builder().text(text).duration(duration).build());
+  }
+
+  /**
+   * Shows a short message next to the FAB, like a speech bubble: a greeting, or the preview of a
+   * reply that arrived while the chat window was closed. Its time stops running while the pointer
+   * or the keyboard focus is on it. Clicking it runs its {@link FabMessage#getOnClick() action},
+   * which opens the chat window by default, and its close button or Escape dismisses it. A message
+   * shown while another is on screen replaces it, and opening the chat window hides it. Nothing is
+   * shown while the chat window is open.
+   *
+   * @since 5.3.0
+   * @param message the message
+   * @return whether the message is shown
+   */
+  public boolean showFabMessage(FabMessage message) {
+    Objects.requireNonNull(message, "The message cannot be null");
     if (isOpened()) {
       return false;
     }
     closeFabMessage(FabMessageClosedEvent.Reason.HIDDEN, false);
-    fabMessageText.setText(text);
+    fabMessageText.setText(message.getText());
+    final String meta = Stream.of(message.getSenderName(), message.getTimeLabel())
+        .filter(part -> part != null && !part.isBlank())
+        .collect(Collectors.joining(" \u00b7 "));
+    fabMessageMeta.setText(meta);
+    fabMessageMeta.setVisible(!meta.isEmpty());
+    fabMessageAvatar.removeAll();
+    if (message.getAvatar() != null) {
+      fabMessageAvatar.add(message.getAvatar());
+    }
+    fabMessageAvatar.setVisible(message.getAvatar() != null);
     fabMessage.getElement().removeAttribute("hidden");
-    fabMessageVisible = true;
+    currentFabMessage = message;
     getElement()
         .executeJs(
             "window.fcChatAssistantFabMessage($0, $1, $2, $3, $4);",
             getElement(),
             fabWrapper.getElement(),
             fabMessage.getElement(),
-            (double) duration.toMillis(),
+            (double) message.getDuration().toMillis(),
             fabMessageGeneration);
     return true;
   }
@@ -652,7 +685,7 @@ public class ChatAssistant<T extends Message> extends Div {
    * @since 5.3.0
    */
   public boolean isFabMessageVisible() {
-    return fabMessageVisible;
+    return currentFabMessage != null;
   }
 
   /**
@@ -683,9 +716,27 @@ public class ChatAssistant<T extends Message> extends Div {
       return;
     }
     fabMessage.getElement().setAttribute("hidden", true);
-    fabMessageVisible = false;
+    currentFabMessage = null;
     fabMessageGeneration++;
     fireEvent(new FabMessageClosedEvent(this, fromClient, reason));
+  }
+
+  /**
+   * Receives from the client that the user clicked a message next to the FAB. A click on a message
+   * that has since been replaced does nothing, so it never runs the action of another one.
+   */
+  @ClientCallable
+  protected void onFabMessageActivated(int generation) {
+    if (generation != fabMessageGeneration || currentFabMessage == null) {
+      return;
+    }
+    final SerializableRunnable action = currentFabMessage.getOnClick();
+    closeFabMessage(FabMessageClosedEvent.Reason.ACTIVATED, true);
+    if (action != null) {
+      action.run();
+    } else {
+      open();
+    }
   }
 
   /** Receives from the client that the time of a message next to the FAB ran out. */
@@ -709,7 +760,9 @@ public class ChatAssistant<T extends Message> extends Div {
       TIMEOUT,
       /** The user dismissed it, with its close button or Escape. */
       DISMISSED,
-      /** The chat window opened, from the message or otherwise. */
+      /** The user clicked it, which ran its action. */
+      ACTIVATED,
+      /** The chat window opened otherwise, such as from the FAB. */
       OPENED,
       /** The application hid it, or replaced it with another message. */
       HIDDEN

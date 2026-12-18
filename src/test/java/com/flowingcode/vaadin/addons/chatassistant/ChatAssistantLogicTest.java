@@ -27,6 +27,7 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import com.flowingcode.vaadin.addons.chatassistant.ChatAssistant.FabMessageClosedEvent;
+import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -305,5 +306,57 @@ public class ChatAssistantLogicTest {
     assertEquals(
         List.of(FabMessageClosedEvent.Reason.HIDDEN, FabMessageClosedEvent.Reason.TIMEOUT),
         reasons);
+  }
+
+  @Test
+  public void clickingAFabMessage_opensTheWindowByDefault() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    List<FabMessageClosedEvent.Reason> reasons = closings(ca);
+    ca.showFabMessage("Need help?", Duration.ofSeconds(10));
+
+    ca.onFabMessageActivated(0);
+
+    assertTrue(ca.isOpened());
+    assertEquals(List.of(FabMessageClosedEvent.Reason.ACTIVATED), reasons);
+  }
+
+  @Test
+  public void clickingAFabMessage_runsItsAction() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    List<String> clicks = new ArrayList<>();
+    ca.showFabMessage(FabMessage.builder()
+        .text("I've checked your ticket.")
+        .senderName("Ana")
+        .timeLabel("2 min ago")
+        .onClick(() -> clicks.add("reply"))
+        .build());
+
+    ca.onFabMessageActivated(0);
+
+    assertEquals(List.of("reply"), clicks);
+    assertFalse(ca.isOpened());
+    assertFalse(ca.isFabMessageVisible());
+  }
+
+  /** A click on a replaced message must not run the action of the one that replaced it */
+  @Test
+  public void clickingAReplacedFabMessage_doesNothing() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    List<String> clicks = new ArrayList<>();
+    ca.showFabMessage("First", Duration.ofSeconds(10));
+    ca.showFabMessage(
+        FabMessage.builder().text("Second").onClick(() -> clicks.add("second")).build());
+
+    ca.onFabMessageActivated(0);
+
+    assertTrue(clicks.isEmpty());
+    assertTrue(ca.isFabMessageVisible());
+  }
+
+  @Test
+  public void fabMessage_hasADefaultDurationAndRejectsANonPositiveOne() {
+    assertEquals(FabMessage.DEFAULT_DURATION, FabMessage.builder().text("Hi").build().getDuration());
+    assertThrows(IllegalArgumentException.class,
+        () -> FabMessage.builder().text("Hi").duration(Duration.ofSeconds(-1)).build());
   }
 }
