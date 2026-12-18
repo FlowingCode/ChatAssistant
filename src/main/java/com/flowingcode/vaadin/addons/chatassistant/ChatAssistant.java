@@ -20,6 +20,7 @@
 package com.flowingcode.vaadin.addons.chatassistant;
 
 import com.flowingcode.vaadin.addons.chatassistant.model.ChatAssistantMode;
+import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabPosition;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
@@ -39,6 +40,7 @@ import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.dependency.JsModule;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.NativeButton;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.Icon;
 import com.vaadin.flow.component.icon.SvgIcon;
@@ -57,6 +59,7 @@ import com.vaadin.flow.dom.Style.AlignItems;
 import com.vaadin.flow.dom.Style.AlignSelf;
 import com.vaadin.flow.dom.Style.Display;
 import com.vaadin.flow.dom.Style.Position;
+import com.vaadin.flow.function.SerializableRunnable;
 import com.vaadin.flow.function.SerializableSupplier;
 import com.vaadin.flow.shared.Registration;
 import java.io.IOException;
@@ -71,6 +74,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.Builder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -131,6 +136,8 @@ public class ChatAssistant<T extends Message> extends Div {
   private static final String DEFAULT_FAB_CLASS = "fc-chat-assistant-fab";
   private static final String DEFAULT_RESIZE_CLASS = "fc-chat-assistant-resize";
   private static final String DEFAULT_UNREAD_BADGE_CLASS = "fc-chat-assistant-unread-badge";
+  private static final String FAB_MESSAGE_CLASS = "fc-chat-assistant-fab-message";
+  private static final String DEFAULT_FAB_MESSAGE_CLOSE_LABEL = "Close";
   private static final String DEFAULT_MESSAGE_INPUT_CLASS = "fc-chat-assistant-message-input";
   private static final String RESIZE_INDICATOR_VISIBLE_CLASS = "fc-chat-assistant-resize-indicator-visible";
   // Theme-agnostic token fallback chains (Lumo token, then Aura token, then a literal) so the badge
@@ -182,6 +189,19 @@ public class ChatAssistant<T extends Message> extends Div {
   private int fabSize = DEFAULT_FAB_SIZE;
   private int screenSizeKeySeq = 0;
   private int unreadMessages = 0;
+
+  // A short message next to the FAB; its text opens the chat window, and its button dismisses it
+  private final Div fabMessage = new Div();
+  // The whole message but its close button activates it
+  private final NativeButton fabMessageBody = new NativeButton();
+  private final Div fabMessageAvatar = new Div();
+  private final Span fabMessageText = new Span();
+  private final Span fabMessageMeta = new Span();
+  private final NativeButton fabMessageClose = new NativeButton("\u00d7");
+  // The message on screen, or null
+  private FabMessage currentFabMessage;
+  // Tells the timeout of the message on screen from those of the messages it replaced
+  private int fabMessageGeneration = 0;
 
   /**
    * Creates a ChatAssistant with the given initial messages, using the defaults for every other
@@ -420,6 +440,8 @@ public class ChatAssistant<T extends Message> extends Div {
         .setRight("0")
         .setColor(DEFAULT_UNREAD_BADGE_COLOR);
 
+    initFabMessage();
+
     chatWindow.add(overlay);
     chatWindow.setPosition(PopoverPosition.TOP);
     chatWindow.addClassName(DEFAULT_POPOVER_TAG);
@@ -566,6 +588,196 @@ public class ChatAssistant<T extends Message> extends Div {
       close();
     } else {
       open();
+    }
+  }
+
+  private void initFabMessage() {
+    fabMessage.addClassName(FAB_MESSAGE_CLASS);
+    fabMessage.getElement().setAttribute("role", "status");
+    fabMessage.getElement().setAttribute("hidden", true);
+    fabMessageBody.addClassName(FAB_MESSAGE_CLASS + "-body");
+    fabMessageAvatar.addClassName(FAB_MESSAGE_CLASS + "-avatar");
+    fabMessageText.addClassName(FAB_MESSAGE_CLASS + "-text");
+    fabMessageMeta.addClassName(FAB_MESSAGE_CLASS + "-meta");
+    fabMessageClose.addClassName(FAB_MESSAGE_CLASS + "-close");
+    fabMessageClose.getElement().setAttribute("aria-label", DEFAULT_FAB_MESSAGE_CLOSE_LABEL);
+    fabMessageBody.add(
+        fabMessageAvatar, new Div(fabMessageText, fabMessageMeta));
+    fabMessage.add(fabMessageBody, fabMessageClose);
+    fabMessageClose.addClickListener(
+        ev -> closeFabMessage(FabMessageClosedEvent.Reason.DISMISSED, true));
+    fabMessage
+        .getElement()
+        .addEventListener(
+            "keydown", ev -> closeFabMessage(FabMessageClosedEvent.Reason.DISMISSED, true))
+        .setFilter("event.key === 'Escape'");
+    fabWrapper.add(fabMessage);
+  }
+
+  /**
+   * Shows a short message next to the FAB, like a speech bubble, for the given time.
+   *
+   * @since 5.3.0
+   * @param text the text of the message
+   * @param duration how long the message stays on screen; must be positive
+   * @return whether the message is shown
+   * @see #showFabMessage(FabMessage)
+   */
+  public boolean showFabMessage(String text, Duration duration) {
+    Objects.requireNonNull(duration, "The duration cannot be null");
+    return showFabMessage(FabMessage.builder().text(text).duration(duration).build());
+  }
+
+  /**
+   * Shows a short message next to the FAB, like a speech bubble: a greeting, or the preview of a
+   * reply that arrived while the chat window was closed. Its time stops running while the pointer
+   * or the keyboard focus is on it. Clicking it runs its {@link FabMessage#getOnClick() action},
+   * which opens the chat window by default, and its close button or Escape dismisses it. A message
+   * shown while another is on screen replaces it, and opening the chat window hides it. Nothing is
+   * shown while the chat window is open.
+   *
+   * @since 5.3.0
+   * @param message the message
+   * @return whether the message is shown
+   */
+  public boolean showFabMessage(FabMessage message) {
+    Objects.requireNonNull(message, "The message cannot be null");
+    if (isOpened()) {
+      return false;
+    }
+    closeFabMessage(FabMessageClosedEvent.Reason.HIDDEN, false);
+    fabMessageText.setText(message.getText());
+    final String meta = Stream.of(message.getSenderName(), message.getTimeLabel())
+        .filter(part -> part != null && !part.isBlank())
+        .collect(Collectors.joining(" \u00b7 "));
+    fabMessageMeta.setText(meta);
+    fabMessageMeta.setVisible(!meta.isEmpty());
+    fabMessageAvatar.removeAll();
+    if (message.getAvatar() != null) {
+      fabMessageAvatar.add(message.getAvatar());
+    }
+    fabMessageAvatar.setVisible(message.getAvatar() != null);
+    fabMessage.getElement().removeAttribute("hidden");
+    currentFabMessage = message;
+    getElement()
+        .executeJs(
+            "window.fcChatAssistantFabMessage($0, $1, $2, $3, $4);",
+            getElement(),
+            fabWrapper.getElement(),
+            fabMessage.getElement(),
+            (double) message.getDuration().toMillis(),
+            fabMessageGeneration);
+    return true;
+  }
+
+  /**
+   * Hides the message shown next to the FAB, if any.
+   *
+   * @since 5.3.0
+   */
+  public void hideFabMessage() {
+    closeFabMessage(FabMessageClosedEvent.Reason.HIDDEN, false);
+  }
+
+  /**
+   * Returns whether a message is shown next to the FAB.
+   *
+   * @since 5.3.0
+   */
+  public boolean isFabMessageVisible() {
+    return currentFabMessage != null;
+  }
+
+  /**
+   * Sets the accessible label of the button that dismisses the message next to the FAB, which is
+   * "Close" by default.
+   *
+   * @since 5.3.0
+   * @param label the label
+   */
+  public void setFabMessageCloseLabel(String label) {
+    fabMessageClose.getElement().setAttribute("aria-label", Objects.requireNonNull(label));
+  }
+
+  /**
+   * Adds a listener notified when the message next to the FAB goes away, telling why.
+   *
+   * @since 5.3.0
+   * @param listener the listener to add
+   * @return a registration for removing the listener
+   */
+  public Registration addFabMessageClosedListener(
+      ComponentEventListener<FabMessageClosedEvent> listener) {
+    return addListener(FabMessageClosedEvent.class, listener);
+  }
+
+  private void closeFabMessage(FabMessageClosedEvent.Reason reason, boolean fromClient) {
+    if (!isFabMessageVisible()) {
+      return;
+    }
+    fabMessage.getElement().setAttribute("hidden", true);
+    currentFabMessage = null;
+    fabMessageGeneration++;
+    fireEvent(new FabMessageClosedEvent(this, fromClient, reason));
+  }
+
+  /**
+   * Receives from the client that the user clicked a message next to the FAB. A click on a message
+   * that has since been replaced does nothing, so it never runs the action of another one.
+   */
+  @ClientCallable
+  protected void onFabMessageActivated(int generation) {
+    if (generation != fabMessageGeneration || currentFabMessage == null) {
+      return;
+    }
+    final SerializableRunnable action = currentFabMessage.getOnClick();
+    closeFabMessage(FabMessageClosedEvent.Reason.ACTIVATED, true);
+    if (action != null) {
+      action.run();
+    } else {
+      open();
+    }
+  }
+
+  /** Receives from the client that the time of a message next to the FAB ran out. */
+  @ClientCallable
+  protected void onFabMessageTimeout(int generation) {
+    if (generation == fabMessageGeneration) {
+      closeFabMessage(FabMessageClosedEvent.Reason.TIMEOUT, true);
+    }
+  }
+
+  /**
+   * Event fired when the message next to the FAB goes away.
+   *
+   * @since 5.3.0
+   */
+  public static class FabMessageClosedEvent extends ComponentEvent<ChatAssistant<?>> {
+
+    /** Why the message went away. */
+    public enum Reason {
+      /** Its time ran out. */
+      TIMEOUT,
+      /** The user dismissed it, with its close button or Escape. */
+      DISMISSED,
+      /** The user clicked it, which ran its action. */
+      ACTIVATED,
+      /** The chat window opened otherwise, such as from the FAB. */
+      OPENED,
+      /** The application hid it, or replaced it with another message. */
+      HIDDEN
+    }
+
+    private final Reason reason;
+
+    protected FabMessageClosedEvent(ChatAssistant<?> source, boolean fromClient, Reason reason) {
+      super(source, fromClient);
+      this.reason = reason;
+    }
+
+    /** Returns why the message went away. */
+    public Reason getReason() {
+      return reason;
     }
   }
 
@@ -825,6 +1037,7 @@ public class ChatAssistant<T extends Message> extends Div {
 
   /** Opens the chat window. */
   public void open() {
+    closeFabMessage(FabMessageClosedEvent.Reason.OPENED, false);
     if (isMobile()) {
       mobileChatWindow.open();
     } else {

@@ -15,6 +15,8 @@ Vaadin Add-on that displays a chat assistant floating window using [Material UI'
 * Markdown rendering, lazy loading via a `DataProvider`, and streaming ("generative") answers.
 * Customizable floating action button (FAB): icon, size, color (`FabVariant` theme variants),
   corner position and margin, draggable or fixed, and viewport- or container-anchored placement.
+* A short message next to the FAB, like a speech bubble, that invites the user to open the chat
+  and goes away after a while, when dismissed or when the chat window opens.
 * Resizable chat window with eight drag handles, optional resize direction indicators, and
   configurable initial size with min/max bounds.
 * Responsive desktop/mobile modes with optional breakpoint-based auto-switching, plus listeners for
