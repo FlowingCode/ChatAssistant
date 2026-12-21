@@ -19,6 +19,7 @@
  */
 package com.flowingcode.vaadin.addons.chatassistant;
 
+import com.flowingcode.vaadin.addons.chatassistant.model.FabAction;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
@@ -29,6 +30,7 @@ import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.SvgIcon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
 import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
@@ -36,6 +38,7 @@ import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @DemoSource(sourcePosition = SourcePosition.PRIMARY)
 @PageTitle("FAB Configuration Demo")
@@ -138,6 +141,35 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
     chatAssistant.addFabMessageClosedListener(
         ev -> Notification.show("Message closed: " + ev.getReason()));
 
+    // With actions, the FAB shows them in a menu instead of opening the window
+    Button actions =
+        new Button(
+            "Offer actions",
+            ev -> {
+              chatAssistant.close();
+              chatAssistant.setFabActions(
+                  List.of(
+                      FabAction.builder()
+                          .text("Ask the assistant")
+                          .description("An answer right away")
+                          .icon(VaadinIcon.MAGIC.create())
+                          .build(),
+                      FabAction.builder()
+                          .text("Talk to support")
+                          .description("Usually replies within a day")
+                          .icon(new Avatar("Ana Pérez"))
+                          .onClick(() -> Notification.show("Open the support conversation"))
+                          .build(),
+                      FabAction.builder()
+                          .text("Documentation")
+                          .icon(VaadinIcon.BOOK.create())
+                          .onClick(() -> Notification.show("Open the documentation"))
+                          .build()));
+              chatAssistant.openFabMenu();
+            });
+    Button noActions =
+        new Button("Open directly", ev -> chatAssistant.setFabActions(List.of()));
+
     // Seed the conversation and open the window so the styling and resize hints are visible.
     chatAssistant.sendMessage(
         Message.builder()
@@ -153,6 +185,7 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
         section("Color variants", success, error, contrast, clearColors),
         section("Behavior", movable, resizable, indicators),
         section("Message", greet, reply),
+        section("Actions", actions, noActions),
         chatAssistant);
   }
 

@@ -134,7 +134,92 @@
     opacity: 1;
 }
 
+/* The actions the FAB offers, stacked next to it like the message */
+.fc-chat-assistant-fab-menu {
+    position: absolute;
+    bottom: calc(100% + 12px);
+    right: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--lumo-space-s, var(--vaadin-gap-s, 0.5rem));
+    width: max-content;
+    max-width: min(300px, calc(100vw - 32px));
+    font-family: var(--lumo-font-family, inherit);
+    font-size: var(--lumo-font-size-s, var(--aura-font-size-s, 0.875rem));
+    line-height: var(--lumo-line-height-s, 1.4);
+}
+
+.fc-chat-assistant-fab-menu[hidden] {
+    display: none;
+}
+
+.fc-chat-assistant-fab-menu[below] {
+    bottom: auto;
+    top: calc(100% + 12px);
+    flex-direction: column-reverse;
+}
+
+.fc-chat-assistant-fab-menu[start] {
+    right: auto;
+    left: 0;
+    align-items: flex-start;
+}
+
+.fc-chat-assistant-fab-menu-item {
+    display: flex;
+    align-items: center;
+    gap: var(--lumo-space-s, var(--vaadin-gap-s, 0.5rem));
+    box-sizing: border-box;
+    max-width: 100%;
+    margin: 0;
+    padding: var(--lumo-space-s, var(--vaadin-padding-s, 0.5rem))
+        var(--lumo-space-m, var(--vaadin-padding-m, 0.75rem));
+    border: 1px solid transparent;
+    border-radius: var(--lumo-border-radius-l, var(--vaadin-radius-l, 12px));
+    background: var(--lumo-base-color, var(--vaadin-background-color, #fff));
+    color: var(--lumo-body-text-color, var(--vaadin-text-color, rgba(0, 0, 0, 0.87)));
+    box-shadow: var(--lumo-box-shadow-m, var(--aura-shadow-m, 0 4px 16px rgba(0, 0, 0, 0.2)));
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.fc-chat-assistant-fab-menu-item:hover {
+    border-color: var(--lumo-primary-color-50pct, var(--aura-accent-color, rgba(0, 100, 255, 0.5)));
+}
+
+.fc-chat-assistant-fab-menu-item:focus-visible {
+    outline: 2px solid var(--lumo-primary-color, var(--aura-accent-color, #1676f3));
+    outline-offset: 2px;
+}
+
+.fc-chat-assistant-fab-menu-icon {
+    flex: none;
+    display: flex;
+    color: var(--lumo-primary-text-color, var(--aura-accent-color, #1676f3));
+}
+
+.fc-chat-assistant-fab-menu-icon vaadin-avatar {
+    --vaadin-avatar-size: 2em;
+}
+
+.fc-chat-assistant-fab-menu-text {
+    display: block;
+    font-weight: 600;
+}
+
+.fc-chat-assistant-fab-menu-description {
+    display: block;
+    font-size: var(--lumo-font-size-xs, var(--aura-font-size-xs, 0.75rem));
+    color: var(--lumo-secondary-text-color, var(--vaadin-text-color-secondary, rgba(0, 0, 0, 0.6)));
+}
+
 @media (prefers-reduced-motion: no-preference) {
+    .fc-chat-assistant-fab-menu:not([hidden]) .fc-chat-assistant-fab-menu-item {
+        animation: fc-chat-assistant-fab-message-in 0.15s ease-out;
+    }
+
     .fc-chat-assistant-fab-message:not([hidden]) {
         animation: fc-chat-assistant-fab-message-in 0.2s ease-out;
     }
