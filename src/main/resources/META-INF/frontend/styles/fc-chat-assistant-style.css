@@ -145,6 +145,10 @@
     gap: var(--lumo-space-s, var(--vaadin-gap-s, 0.5rem));
     width: max-content;
     max-width: min(300px, calc(100vw - 32px));
+    overflow-y: auto;
+    /* Room for the shadows of the actions, which the scrolling area would clip */
+    padding: 16px;
+    margin: -16px;
     font-family: var(--lumo-font-family, inherit);
     font-size: var(--lumo-font-size-s, var(--aura-font-size-s, 0.875rem));
     line-height: var(--lumo-line-height-s, 1.4);
@@ -157,7 +161,6 @@
 .fc-chat-assistant-fab-menu[below] {
     bottom: auto;
     top: calc(100% + 12px);
-    flex-direction: column-reverse;
 }
 
 .fc-chat-assistant-fab-menu[start] {
@@ -207,10 +210,12 @@
 .fc-chat-assistant-fab-menu-text {
     display: block;
     font-weight: 600;
+    overflow-wrap: anywhere;
 }
 
 .fc-chat-assistant-fab-menu-description {
     display: block;
+    overflow-wrap: anywhere;
     font-size: var(--lumo-font-size-xs, var(--aura-font-size-xs, 0.75rem));
     color: var(--lumo-secondary-text-color, var(--vaadin-text-color-secondary, rgba(0, 0, 0, 0.6)));
 }
