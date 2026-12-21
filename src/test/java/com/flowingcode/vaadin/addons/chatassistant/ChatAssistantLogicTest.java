@@ -465,4 +465,57 @@ public class ChatAssistantLogicTest {
   public void theMenuIsNotOpenedWithoutActions() {
     assertFalse(newChatAssistant().openFabMenu());
   }
+
+  @Test
+  public void aClickThatArrivesAfterTheMenuClosed_doesNothing() throws Exception {
+    AtomicInteger runs = new AtomicInteger();
+    ChatAssistant<Message> ca =
+        withActions(FabAction.builder().text("Docs").onClick(runs::incrementAndGet).build());
+    ca.openFabMenu();
+    ca.closeFabMenu();
+
+    choose(ca, 0);
+
+    assertEquals(0, runs.get());
+    assertFalse(ca.isOpened());
+  }
+
+  @Test
+  public void settingTheActionsItReturns_keepsThem() {
+    ChatAssistant<Message> ca = withActions(
+        FabAction.builder().text("Ask").build(), FabAction.builder().text("Docs").build());
+
+    ca.setFabActions(ca.getFabActions());
+
+    assertEquals(2, ca.getFabActions().size());
+  }
+
+  @Test
+  public void aNullAction_isRefused_andTheActionsStay() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    List<FabAction> withNull = new ArrayList<>();
+    withNull.add(null);
+
+    assertThrows(NullPointerException.class, () -> ca.setFabActions(withNull));
+    assertEquals(1, ca.getFabActions().size());
+  }
+
+  @Test
+  public void anActionWithoutText_isRefused() {
+    assertThrows(IllegalArgumentException.class, () -> FabAction.builder().text(" ").build());
+  }
+
+  @Test
+  public void theMenuTellsWhenItOpensAndCloses() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    List<Boolean> toggles = new ArrayList<>();
+    ca.addFabMenuToggleListener(ev -> toggles.add(ev.isOpened()));
+
+    ca.openFabMenu();
+    ca.openFabMenu();
+    ca.closeFabMenu();
+    ca.closeFabMenu();
+
+    assertEquals(List.of(true, false), toggles);
+  }
 }

@@ -44,7 +44,10 @@ public final class FabAction implements Serializable {
   /** A line under the text that tells more, or {@code null} for none */
   private final String description;
 
-  /** An icon or a picture shown before the text, or {@code null} for none */
+  /**
+   * An icon or a picture shown before the text, or {@code null} for none. Like any component, it
+   * shows in one place at a time: give each action, and each chat assistant, its own.
+   */
   private final Component icon;
 
   /** What choosing the action does, or {@code null} to open the chat window */
@@ -53,6 +56,9 @@ public final class FabAction implements Serializable {
   @Builder
   private FabAction(String text, String description, Component icon, SerializableRunnable onClick) {
     this.text = Objects.requireNonNull(text, "The text cannot be null");
+    if (text.isBlank()) {
+      throw new IllegalArgumentException("The text cannot be blank");
+    }
     this.description = description;
     this.icon = icon;
     this.onClick = onClick;

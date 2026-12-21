@@ -70,7 +70,6 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -140,6 +139,7 @@ public class ChatAssistant<T extends Message> extends Div {
   private static final String DEFAULT_UNREAD_BADGE_CLASS = "fc-chat-assistant-unread-badge";
   private static final String FAB_MESSAGE_CLASS = "fc-chat-assistant-fab-message";
   private static final String FAB_MENU_CLASS = "fc-chat-assistant-fab-menu";
+  private static final String DEFAULT_FAB_MENU_LABEL = "Actions";
   private static final String DEFAULT_FAB_MESSAGE_CLOSE_LABEL = "Close";
   private static final String DEFAULT_MESSAGE_INPUT_CLASS = "fc-chat-assistant-message-input";
   private static final String RESIZE_INDICATOR_VISIBLE_CLASS = "fc-chat-assistant-resize-indicator-visible";
@@ -556,6 +556,8 @@ public class ChatAssistant<T extends Message> extends Div {
 
   @Override
   protected void onDetach(DetachEvent detachEvent) {
+    // The menu's client side goes with the page; a menu shown again starts it anew
+    closeFabMenu();
     // Release the per-UI slot so the UI can be reused or a replacement instance attached. Only
     // clear it
     // when it still points at this instance, to avoid clobbering another instance's registration.
@@ -609,8 +611,33 @@ public class ChatAssistant<T extends Message> extends Div {
   private void initFabMenu() {
     fabMenu.addClassName(FAB_MENU_CLASS);
     fabMenu.getElement().setAttribute("role", "menu");
+    fabMenu.getElement().setAttribute("aria-label", DEFAULT_FAB_MENU_LABEL);
     fabMenu.getElement().setAttribute("hidden", true);
     fabWrapper.add(fabMenu);
+    // A native button submits the form it sits in unless told otherwise
+    fabMessageBody.getElement().setAttribute("type", "button");
+    fabMessageClose.getElement().setAttribute("type", "button");
+  }
+
+  /**
+   * Sets the accessible name of the menu of actions, which is "Actions" by default.
+   *
+   * @since 5.3.0
+   * @param label the name
+   */
+  public void setFabMenuLabel(String label) {
+    fabMenu.getElement().setAttribute("aria-label", Objects.requireNonNull(label));
+  }
+
+  /**
+   * Adds a listener notified when the menu of actions opens or closes.
+   *
+   * @since 5.3.0
+   * @param listener the listener to add
+   * @return a registration for removing the listener
+   */
+  public Registration addFabMenuToggleListener(ComponentEventListener<FabMenuToggleEvent> listener) {
+    return addListener(FabMenuToggleEvent.class, listener);
   }
 
   /**
@@ -622,19 +649,13 @@ public class ChatAssistant<T extends Message> extends Div {
    * @param actions the actions, in the order to show them
    */
   public void setFabActions(List<FabAction> actions) {
-    Objects.requireNonNull(actions, "The actions cannot be null");
+    // Copied first: the actions given may be those this returned, and none may be null
+    final List<FabAction> replacement = List.copyOf(actions);
+    closeFabMenu();
     fabActions.clear();
-    fabActions.addAll(actions);
+    fabActions.addAll(replacement);
     fabMenu.removeAll();
     fabActions.forEach(action -> fabMenu.add(createFabMenuItem(action)));
-    if (fabActions.isEmpty()) {
-      closeFabMenu();
-      fab.getElement().removeAttribute("aria-haspopup");
-      fab.getElement().removeAttribute("aria-expanded");
-    } else {
-      fab.getElement().setAttribute("aria-haspopup", "menu");
-      fab.getElement().setAttribute("aria-expanded", String.valueOf(isFabMenuOpened()));
-    }
   }
 
   /**
@@ -643,13 +664,16 @@ public class ChatAssistant<T extends Message> extends Div {
    * @since 5.3.0
    */
   public List<FabAction> getFabActions() {
-    return Collections.unmodifiableList(fabActions);
+    return List.copyOf(fabActions);
   }
 
   private Component createFabMenuItem(FabAction action) {
     final NativeButton item = new NativeButton();
     item.addClassName(FAB_MENU_CLASS + "-item");
     item.getElement().setAttribute("role", "menuitem");
+    item.getElement().setAttribute("type", "button");
+    // Reached with the arrow keys, not with Tab
+    item.getElement().setAttribute("tabindex", "-1");
     if (action.getIcon() != null) {
       final Div icon = new Div(action.getIcon());
       icon.addClassName(FAB_MENU_CLASS + "-icon");
@@ -665,6 +689,10 @@ public class ChatAssistant<T extends Message> extends Div {
     }
     item.add(label);
     item.addClickListener(ev -> {
+      // A click that arrives after the menu closed, or for an action it no longer offers, does nothing
+      if (!isFabMenuOpened() || !fabActions.contains(action)) {
+        return;
+      }
       closeFabMenu();
       if (action.getOnClick() != null) {
         action.getOnClick().run();
@@ -687,9 +715,12 @@ public class ChatAssistant<T extends Message> extends Div {
     if (fabActions.isEmpty() || isOpened()) {
       return false;
     }
+    if (isFabMenuOpened()) {
+      return true;
+    }
     closeFabMessage(FabMessageClosedEvent.Reason.HIDDEN, false);
     fabMenu.getElement().removeAttribute("hidden");
-    fab.getElement().setAttribute("aria-expanded", "true");
+    fireEvent(new FabMenuToggleEvent(this, false, true));
     getElement()
         .executeJs(
             "window.fcChatAssistantFabMenu($0, $1, $2);",
@@ -705,9 +736,16 @@ public class ChatAssistant<T extends Message> extends Div {
    * @since 5.3.0
    */
   public void closeFabMenu() {
+    closeFabMenu(false);
+  }
+
+  private void closeFabMenu(boolean fromClient) {
     if (isFabMenuOpened()) {
       fabMenu.getElement().setAttribute("hidden", true);
-      fab.getElement().setAttribute("aria-expanded", "false");
+      // The focus was on the menu, which is gone: it goes back to the FAB, unless it moved on
+      getElement().executeJs("window.fcChatAssistantFabMenuClosed?.($0, $1)",
+          fabWrapper.getElement(), fabMenu.getElement());
+      fireEvent(new FabMenuToggleEvent(this, fromClient, false));
     }
   }
 
@@ -723,7 +761,7 @@ public class ChatAssistant<T extends Message> extends Div {
   /** Receives from the client that the user dismissed the menu of actions. */
   @ClientCallable
   protected void onFabMenuDismissed() {
-    closeFabMenu();
+    closeFabMenu(true);
   }
 
   private void initFabMessage() {
@@ -887,6 +925,26 @@ public class ChatAssistant<T extends Message> extends Div {
    *
    * @since 5.3.0
    */
+  /**
+   * Fired when the menu of the actions the FAB offers opens or closes.
+   *
+   * @since 5.3.0
+   */
+  public static class FabMenuToggleEvent extends ComponentEvent<ChatAssistant<?>> {
+
+    private final boolean opened;
+
+    protected FabMenuToggleEvent(ChatAssistant<?> source, boolean fromClient, boolean opened) {
+      super(source, fromClient);
+      this.opened = opened;
+    }
+
+    /** Returns whether the menu opened, rather than closed. */
+    public boolean isOpened() {
+      return opened;
+    }
+  }
+
   public static class FabMessageClosedEvent extends ComponentEvent<ChatAssistant<?>> {
 
     /** Why the message went away. */

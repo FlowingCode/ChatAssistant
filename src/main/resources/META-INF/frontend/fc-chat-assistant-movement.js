@@ -334,7 +334,7 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     });
 
     item.addEventListener('click', (e) => {
-        if (!fcChatAssistantFromFabMessage(e)) onFabClick();
+        if (!fcChatAssistantFromFabMessage(e)) onFabClick(e);
     });
     // The FAB settles after a drag or a resize with a transition; the message follows its final place
     item.addEventListener('transitionend', () => fcChatAssistantPlaceFabMessage(item));
@@ -360,8 +360,10 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
         }
     }
 
-    function onFabClick() {
-        if(!fab.hasAttribute('movable') || !fab.hasAttribute('anchored')) {
+    // A movable FAB opens on the release of a pointer that did not drag it, so its click is ignored;
+    // a click from the keyboard or an assistive technology, which comes with no pointer, is not
+    function onFabClick(e) {
+        if(!fab.hasAttribute('movable') || !fab.hasAttribute('anchored') || e.detail === 0) {
             root.$server?.onClick();
         }
     }
@@ -409,24 +411,48 @@ function fcChatAssistantFromFabMessage(e) {
 }
 
 // Puts the message and the menu next to the FAB on the side with more room: above or below it, and
-// aligned with its edge nearest the middle of the viewport, so they never leave the screen.
+// aligned with its edge nearest the middle of the viewport. What would still leave the screen is
+// moved back into it, and the menu scrolls when it is taller than the room it has.
 function fcChatAssistantPlaceFabMessage(item) {
     const rect = item.getBoundingClientRect();
+    const margin = 8;
     item.querySelectorAll('.fc-chat-assistant-fab-message, .fc-chat-assistant-fab-menu').forEach(next => {
         if (next.hidden) {
             return;
         }
-        next.toggleAttribute('below', rect.top < window.innerHeight - rect.bottom);
+        const below = rect.top < window.innerHeight - rect.bottom;
+        next.toggleAttribute('below', below);
         next.toggleAttribute('start', rect.left + rect.width / 2 < window.innerWidth / 2);
+        // The menu's padding, which holds the shadows of its actions, takes room too
+        const padding = next.classList.contains('fc-chat-assistant-fab-menu') ? 32 : 0;
+        next.style.maxHeight = Math.max(0, (below ? window.innerHeight - rect.bottom : rect.top)
+            - 12 - margin + padding) + 'px';
+        next.style.translate = '';
+        const placed = next.getBoundingClientRect();
+        const shift = placed.left < margin ? margin - placed.left
+            : placed.right > window.innerWidth - margin ? window.innerWidth - margin - placed.right : 0;
+        if (shift) {
+            next.style.translate = shift + 'px 0';
+        }
     });
 }
+
+// The focus was on the menu that just closed: it goes back to the FAB, unless it moved on
+window.fcChatAssistantFabMenuClosed = (item, menu) => {
+    const active = document.activeElement;
+    if (!active || active === document.body || menu.contains(active)) {
+        item.querySelector('.fc-chat-assistant-fab')?.focus({ preventScroll: true });
+    }
+};
 
 // Shows the menu of actions next to the FAB with the focus on its first action. The arrow keys move
 // through the actions; Escape, or a click outside the FAB and its menu, dismisses it.
 window.fcChatAssistantFabMenu = (root, item, menu) => {
     fcChatAssistantPlaceFabMessage(item);
     if (!menu.__fcFabMenu) {
-        menu.__fcFabMenu = true;
+        const listening = new AbortController();
+        const options = { signal: listening.signal };
+        menu.__fcFabMenu = listening;
         const items = () => [...menu.querySelectorAll('[role=menuitem]')];
         menu.addEventListener('keydown', e => {
             const all = items();
@@ -438,18 +464,20 @@ window.fcChatAssistantFabMenu = (root, item, menu) => {
             } else if (e.key === 'Escape') {
                 e.preventDefault();
                 root.$server?.onFabMenuDismissed();
-                item.querySelector('.fc-chat-assistant-fab')?.focus();
+            } else if (e.key === 'Tab') {
+                // Leaving the menu with the keyboard closes it, as a click elsewhere does
+                root.$server?.onFabMenuDismissed();
             }
-        });
+        }, options);
         const outside = e => {
             if (!menu.hidden && !e.composedPath().includes(item)) {
                 root.$server?.onFabMenuDismissed();
             }
         };
-        document.addEventListener('pointerdown', outside, true);
+        document.addEventListener('pointerdown', outside, { capture: true, signal: listening.signal });
         (root.__fcCleanups = root.__fcCleanups || []).push(() => {
-            document.removeEventListener('pointerdown', outside, true);
-            menu.__fcFabMenu = false;
+            listening.abort();
+            menu.__fcFabMenu = null;
         });
     }
     requestAnimationFrame(() => menu.querySelector('[role=menuitem]')?.focus({ preventScroll: true }));
