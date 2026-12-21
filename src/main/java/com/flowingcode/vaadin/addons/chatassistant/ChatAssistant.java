@@ -20,6 +20,7 @@
 package com.flowingcode.vaadin.addons.chatassistant;
 
 import com.flowingcode.vaadin.addons.chatassistant.model.ChatAssistantMode;
+import com.flowingcode.vaadin.addons.chatassistant.model.FabAction;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabPosition;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
@@ -69,6 +70,7 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -137,6 +139,7 @@ public class ChatAssistant<T extends Message> extends Div {
   private static final String DEFAULT_RESIZE_CLASS = "fc-chat-assistant-resize";
   private static final String DEFAULT_UNREAD_BADGE_CLASS = "fc-chat-assistant-unread-badge";
   private static final String FAB_MESSAGE_CLASS = "fc-chat-assistant-fab-message";
+  private static final String FAB_MENU_CLASS = "fc-chat-assistant-fab-menu";
   private static final String DEFAULT_FAB_MESSAGE_CLOSE_LABEL = "Close";
   private static final String DEFAULT_MESSAGE_INPUT_CLASS = "fc-chat-assistant-message-input";
   private static final String RESIZE_INDICATOR_VISIBLE_CLASS = "fc-chat-assistant-resize-indicator-visible";
@@ -202,6 +205,10 @@ public class ChatAssistant<T extends Message> extends Div {
   private FabMessage currentFabMessage;
   // Tells the timeout of the message on screen from those of the messages it replaced
   private int fabMessageGeneration = 0;
+
+  // The actions the FAB offers instead of opening the chat window, in a menu next to it
+  private final Div fabMenu = new Div();
+  private final List<FabAction> fabActions = new ArrayList<>();
 
   /**
    * Creates a ChatAssistant with the given initial messages, using the defaults for every other
@@ -441,6 +448,7 @@ public class ChatAssistant<T extends Message> extends Div {
         .setColor(DEFAULT_UNREAD_BADGE_COLOR);
 
     initFabMessage();
+    initFabMenu();
 
     chatWindow.add(overlay);
     chatWindow.setPosition(PopoverPosition.TOP);
@@ -581,14 +589,141 @@ public class ChatAssistant<T extends Message> extends Div {
         new ScreenSizeEvent(this, true, entry.width, entry.height, matches));
   }
 
-  /** Toggles the chat window's opened state. Called from the client on FAB click. */
+  /**
+   * Toggles the chat window's opened state, or the menu of actions when the FAB offers some.
+   * Called from the client on FAB click.
+   */
   @ClientCallable
   protected void onClick() {
     if (isOpened()) {
       close();
+    } else if (isFabMenuOpened()) {
+      closeFabMenu();
+    } else if (!fabActions.isEmpty()) {
+      openFabMenu();
     } else {
       open();
     }
+  }
+
+  private void initFabMenu() {
+    fabMenu.addClassName(FAB_MENU_CLASS);
+    fabMenu.getElement().setAttribute("role", "menu");
+    fabMenu.getElement().setAttribute("hidden", true);
+    fabWrapper.add(fabMenu);
+  }
+
+  /**
+   * Sets the actions the FAB offers: with some, clicking the FAB shows them in a menu next to it
+   * instead of opening the chat window, which {@link #open()} still opens. Without any, which is
+   * the default, the FAB opens the chat window.
+   *
+   * @since 5.3.0
+   * @param actions the actions, in the order to show them
+   */
+  public void setFabActions(List<FabAction> actions) {
+    Objects.requireNonNull(actions, "The actions cannot be null");
+    fabActions.clear();
+    fabActions.addAll(actions);
+    fabMenu.removeAll();
+    fabActions.forEach(action -> fabMenu.add(createFabMenuItem(action)));
+    if (fabActions.isEmpty()) {
+      closeFabMenu();
+      fab.getElement().removeAttribute("aria-haspopup");
+      fab.getElement().removeAttribute("aria-expanded");
+    } else {
+      fab.getElement().setAttribute("aria-haspopup", "menu");
+      fab.getElement().setAttribute("aria-expanded", String.valueOf(isFabMenuOpened()));
+    }
+  }
+
+  /**
+   * Returns the actions the FAB offers.
+   *
+   * @since 5.3.0
+   */
+  public List<FabAction> getFabActions() {
+    return Collections.unmodifiableList(fabActions);
+  }
+
+  private Component createFabMenuItem(FabAction action) {
+    final NativeButton item = new NativeButton();
+    item.addClassName(FAB_MENU_CLASS + "-item");
+    item.getElement().setAttribute("role", "menuitem");
+    if (action.getIcon() != null) {
+      final Div icon = new Div(action.getIcon());
+      icon.addClassName(FAB_MENU_CLASS + "-icon");
+      item.add(icon);
+    }
+    final Span text = new Span(action.getText());
+    text.addClassName(FAB_MENU_CLASS + "-text");
+    final Div label = new Div(text);
+    if (action.getDescription() != null && !action.getDescription().isBlank()) {
+      final Span description = new Span(action.getDescription());
+      description.addClassName(FAB_MENU_CLASS + "-description");
+      label.add(description);
+    }
+    item.add(label);
+    item.addClickListener(ev -> {
+      closeFabMenu();
+      if (action.getOnClick() != null) {
+        action.getOnClick().run();
+      } else {
+        open();
+      }
+    });
+    return item;
+  }
+
+  /**
+   * Shows the menu of the actions the FAB offers, which hides the message next to the FAB. The
+   * menu goes away when an action is chosen, with Escape, by clicking elsewhere or the FAB again,
+   * and when the chat window opens.
+   *
+   * @since 5.3.0
+   * @return whether the menu is shown: not while the FAB offers no actions or the chat window is open
+   */
+  public boolean openFabMenu() {
+    if (fabActions.isEmpty() || isOpened()) {
+      return false;
+    }
+    closeFabMessage(FabMessageClosedEvent.Reason.HIDDEN, false);
+    fabMenu.getElement().removeAttribute("hidden");
+    fab.getElement().setAttribute("aria-expanded", "true");
+    getElement()
+        .executeJs(
+            "window.fcChatAssistantFabMenu($0, $1, $2);",
+            getElement(),
+            fabWrapper.getElement(),
+            fabMenu.getElement());
+    return true;
+  }
+
+  /**
+   * Hides the menu of the actions the FAB offers, if it is shown.
+   *
+   * @since 5.3.0
+   */
+  public void closeFabMenu() {
+    if (isFabMenuOpened()) {
+      fabMenu.getElement().setAttribute("hidden", true);
+      fab.getElement().setAttribute("aria-expanded", "false");
+    }
+  }
+
+  /**
+   * Returns whether the menu of the actions the FAB offers is shown.
+   *
+   * @since 5.3.0
+   */
+  public boolean isFabMenuOpened() {
+    return !fabMenu.getElement().hasAttribute("hidden");
+  }
+
+  /** Receives from the client that the user dismissed the menu of actions. */
+  @ClientCallable
+  protected void onFabMenuDismissed() {
+    closeFabMenu();
   }
 
   private void initFabMessage() {
@@ -634,7 +769,7 @@ public class ChatAssistant<T extends Message> extends Div {
    * or the keyboard focus is on it. Clicking it runs its {@link FabMessage#getOnClick() action},
    * which opens the chat window by default, and its close button or Escape dismisses it. A message
    * shown while another is on screen replaces it, and opening the chat window hides it. Nothing is
-   * shown while the chat window is open.
+   * shown while the chat window or the {@link #openFabMenu() menu of actions} is open.
    *
    * @since 5.3.0
    * @param message the message
@@ -642,7 +777,7 @@ public class ChatAssistant<T extends Message> extends Div {
    */
   public boolean showFabMessage(FabMessage message) {
     Objects.requireNonNull(message, "The message cannot be null");
-    if (isOpened()) {
+    if (isOpened() || isFabMenuOpened()) {
       return false;
     }
     closeFabMessage(FabMessageClosedEvent.Reason.HIDDEN, false);
@@ -1038,6 +1173,7 @@ public class ChatAssistant<T extends Message> extends Div {
   /** Opens the chat window. */
   public void open() {
     closeFabMessage(FabMessageClosedEvent.Reason.OPENED, false);
+    closeFabMenu();
     if (isMobile()) {
       mobileChatWindow.open();
     } else {

@@ -401,23 +401,59 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     updatePosition();
 };
 
-// Whether a pointer event comes from the message next to the FAB, which sits in the FAB's wrapper
-// but must neither drag nor toggle it.
+// Whether a pointer event comes from the message or the menu next to the FAB, which sit in the
+// FAB's wrapper but must neither drag nor toggle it.
 function fcChatAssistantFromFabMessage(e) {
-    return e.composedPath().some(el => el.classList?.contains('fc-chat-assistant-fab-message'));
+    return e.composedPath().some(el => el.classList?.contains('fc-chat-assistant-fab-message')
+        || el.classList?.contains('fc-chat-assistant-fab-menu'));
 }
 
-// Puts the message next to the FAB on the side with more room: above or below it, and aligned with
-// its edge nearest the middle of the viewport, so it never leaves the screen.
+// Puts the message and the menu next to the FAB on the side with more room: above or below it, and
+// aligned with its edge nearest the middle of the viewport, so they never leave the screen.
 function fcChatAssistantPlaceFabMessage(item) {
-    const message = item.querySelector('.fc-chat-assistant-fab-message');
-    if (!message || message.hidden) {
-        return;
-    }
     const rect = item.getBoundingClientRect();
-    message.toggleAttribute('below', rect.top < window.innerHeight - rect.bottom);
-    message.toggleAttribute('start', rect.left + rect.width / 2 < window.innerWidth / 2);
+    item.querySelectorAll('.fc-chat-assistant-fab-message, .fc-chat-assistant-fab-menu').forEach(next => {
+        if (next.hidden) {
+            return;
+        }
+        next.toggleAttribute('below', rect.top < window.innerHeight - rect.bottom);
+        next.toggleAttribute('start', rect.left + rect.width / 2 < window.innerWidth / 2);
+    });
 }
+
+// Shows the menu of actions next to the FAB with the focus on its first action. The arrow keys move
+// through the actions; Escape, or a click outside the FAB and its menu, dismisses it.
+window.fcChatAssistantFabMenu = (root, item, menu) => {
+    fcChatAssistantPlaceFabMessage(item);
+    if (!menu.__fcFabMenu) {
+        menu.__fcFabMenu = true;
+        const items = () => [...menu.querySelectorAll('[role=menuitem]')];
+        menu.addEventListener('keydown', e => {
+            const all = items();
+            const at = all.indexOf(e.composedPath().find(el => all.includes(el)));
+            const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+            if (next !== undefined && all.length) {
+                e.preventDefault();
+                all[(next + all.length) % all.length].focus();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                root.$server?.onFabMenuDismissed();
+                item.querySelector('.fc-chat-assistant-fab')?.focus();
+            }
+        });
+        const outside = e => {
+            if (!menu.hidden && !e.composedPath().includes(item)) {
+                root.$server?.onFabMenuDismissed();
+            }
+        };
+        document.addEventListener('pointerdown', outside, true);
+        (root.__fcCleanups = root.__fcCleanups || []).push(() => {
+            document.removeEventListener('pointerdown', outside, true);
+            menu.__fcFabMenu = false;
+        });
+    }
+    requestAnimationFrame(() => menu.querySelector('[role=menuitem]')?.focus({ preventScroll: true }));
+};
 
 // Shows the message next to the FAB and runs out its time, which stops while the pointer or the
 // keyboard focus is on it. The server ignores a timeout or a click whose generation is no longer
