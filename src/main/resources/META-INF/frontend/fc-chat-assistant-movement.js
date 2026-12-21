@@ -437,12 +437,14 @@ function fcChatAssistantPlaceFabMessage(item) {
     });
 }
 
-// The focus was on the menu that just closed: it goes back to the FAB, unless it moved on
+// The focus was on the menu that just closed: it goes back to the FAB, unless it moved on. The menu
+// may sit in a shadow root, whose focused element the document only knows as the root's host
 window.fcChatAssistantFabMenuClosed = (item, menu) => {
-    const active = document.activeElement;
-    if (!active || active === document.body || menu.contains(active)) {
+    const active = menu.getRootNode().activeElement ?? document.activeElement;
+    if (menu.__fcFabMenuFocused || !active || active === document.body || menu.contains(active)) {
         item.querySelector('.fc-chat-assistant-fab')?.focus({ preventScroll: true });
     }
+    menu.__fcFabMenuFocused = false;
 };
 
 // Shows the menu of actions next to the FAB with the focus on its first action. The arrow keys move
@@ -454,6 +456,11 @@ window.fcChatAssistantFabMenu = (root, item, menu) => {
         const options = { signal: listening.signal };
         menu.__fcFabMenu = listening;
         const items = () => [...menu.querySelectorAll('[role=menuitem]')];
+        // Whether the focus is in the menu, which hiding it may already have moved elsewhere
+        menu.addEventListener('focusin', () => { menu.__fcFabMenuFocused = true; }, options);
+        menu.addEventListener('focusout', e => {
+            if (!menu.contains(e.relatedTarget)) menu.__fcFabMenuFocused = false;
+        }, options);
         menu.addEventListener('keydown', e => {
             const all = items();
             const at = all.indexOf(e.composedPath().find(el => all.includes(el)));
@@ -465,7 +472,9 @@ window.fcChatAssistantFabMenu = (root, item, menu) => {
                 e.preventDefault();
                 root.$server?.onFabMenuDismissed();
             } else if (e.key === 'Tab') {
-                // Leaving the menu with the keyboard closes it, as a click elsewhere does
+                // Leaving the menu with the keyboard closes it, as a click elsewhere does, and the
+                // focus goes on to where the key takes it
+                menu.__fcFabMenuFocused = false;
                 root.$server?.onFabMenuDismissed();
             }
         }, options);
@@ -480,6 +489,7 @@ window.fcChatAssistantFabMenu = (root, item, menu) => {
             menu.__fcFabMenu = null;
         });
     }
+    menu.scrollTop = 0;
     requestAnimationFrame(() => menu.querySelector('[role=menuitem]')?.focus({ preventScroll: true }));
 };
 

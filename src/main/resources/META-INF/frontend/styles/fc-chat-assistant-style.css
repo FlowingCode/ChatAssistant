@@ -65,6 +65,8 @@
     font-family: var(--lumo-font-family, inherit);
     font-size: var(--lumo-font-size-s, var(--aura-font-size-s, 0.875rem));
     line-height: var(--lumo-line-height-s, 1.4);
+    /* A long message scrolls within the room the FAB leaves it */
+    overflow-y: auto;
 }
 
 .fc-chat-assistant-fab-message[hidden] {
@@ -143,8 +145,9 @@
     flex-direction: column;
     align-items: flex-end;
     gap: var(--lumo-space-s, var(--vaadin-gap-s, 0.5rem));
+    box-sizing: border-box;
     width: max-content;
-    max-width: min(300px, calc(100vw - 32px));
+    max-width: min(332px, 100vw - 16px);
     overflow-y: auto;
     /* Room for the shadows of the actions, which the scrolling area would clip */
     padding: 16px;

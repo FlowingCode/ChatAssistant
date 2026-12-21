@@ -600,9 +600,9 @@ public class ChatAssistant<T extends Message> extends Div {
     if (isOpened()) {
       close();
     } else if (isFabMenuOpened()) {
-      closeFabMenu();
+      closeFabMenu(true);
     } else if (!fabActions.isEmpty()) {
-      openFabMenu();
+      openFabMenu(true);
     } else {
       open();
     }
@@ -693,7 +693,7 @@ public class ChatAssistant<T extends Message> extends Div {
       if (!isFabMenuOpened() || !fabActions.contains(action)) {
         return;
       }
-      closeFabMenu();
+      closeFabMenu(ev.isFromClient());
       if (action.getOnClick() != null) {
         action.getOnClick().run();
       } else {
@@ -712,6 +712,10 @@ public class ChatAssistant<T extends Message> extends Div {
    * @return whether the menu is shown: not while the FAB offers no actions or the chat window is open
    */
   public boolean openFabMenu() {
+    return openFabMenu(false);
+  }
+
+  private boolean openFabMenu(boolean fromClient) {
     if (fabActions.isEmpty() || isOpened()) {
       return false;
     }
@@ -720,7 +724,7 @@ public class ChatAssistant<T extends Message> extends Div {
     }
     closeFabMessage(FabMessageClosedEvent.Reason.HIDDEN, false);
     fabMenu.getElement().removeAttribute("hidden");
-    fireEvent(new FabMenuToggleEvent(this, false, true));
+    fireEvent(new FabMenuToggleEvent(this, fromClient, true));
     getElement()
         .executeJs(
             "window.fcChatAssistantFabMenu($0, $1, $2);",
@@ -921,11 +925,6 @@ public class ChatAssistant<T extends Message> extends Div {
   }
 
   /**
-   * Event fired when the message next to the FAB goes away.
-   *
-   * @since 5.3.0
-   */
-  /**
    * Fired when the menu of the actions the FAB offers opens or closes.
    *
    * @since 5.3.0
@@ -945,6 +944,11 @@ public class ChatAssistant<T extends Message> extends Div {
     }
   }
 
+  /**
+   * Event fired when the message next to the FAB goes away.
+   *
+   * @since 5.3.0
+   */
   public static class FabMessageClosedEvent extends ComponentEvent<ChatAssistant<?>> {
 
     /** Why the message went away. */
