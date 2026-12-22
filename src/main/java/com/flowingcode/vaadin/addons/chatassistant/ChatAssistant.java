@@ -107,8 +107,10 @@ public class ChatAssistant<T extends Message> extends Div {
   protected final Popover chatWindow = new Popover();
   protected final Div overlay = new Div();
   protected final VerticalLayout container = new VerticalLayout();
-  // Shown in the window in place of the conversation, or null to show the conversation
+  // Shown in the window in place of the conversation, inside a wrapper of its own so that its
+  // classes stay the caller's; null shows the conversation
   private Component windowContent;
+  private final Div windowContentWrapper = new Div();
 
   /** The resize handle directions, in creation order. */
   private static final List<String> RESIZER_DIRECTIONS =
@@ -1877,19 +1879,28 @@ public class ChatAssistant<T extends Message> extends Div {
    * padding of the conversation, so it lays out its own.
    *
    * @param component the component to show, or {@code null} for the conversation
+   * @throws IllegalArgumentException if the component is the header, the messages or the footer of
+   *     the conversation
+   * @since 5.3.0
    */
   public void setWindowContent(Component component) {
     if (component == windowContent) {
       return;
     }
-    if (windowContent != null) {
-      windowContent.getElement().getClassList().remove(WINDOW_CONTENT_CLASS);
-      container.remove(windowContent);
+    if (component != null && (component == headerComponent || component == footerContainer
+        || component == content)) {
+      throw new IllegalArgumentException("The conversation cannot be shown in place of itself");
     }
+    windowContentWrapper.removeAll();
     windowContent = component;
-    if (component != null) {
-      component.getElement().getClassList().add(WINDOW_CONTENT_CLASS);
-      container.add(component);
+    if (component == null) {
+      container.remove(windowContentWrapper);
+    } else {
+      windowContentWrapper.add(component);
+      if (windowContentWrapper.getParent().isEmpty()) {
+        windowContentWrapper.addClassName(WINDOW_CONTENT_CLASS);
+        container.add(windowContentWrapper);
+      }
     }
     container.getElement().setAttribute(WINDOW_CONTENT_ATTRIBUTE, component != null);
   }
@@ -1898,6 +1909,7 @@ public class ChatAssistant<T extends Message> extends Div {
    * Returns the component shown in the chat window in place of the conversation.
    *
    * @return the component, or empty while the window shows the conversation
+   * @since 5.3.0
    */
   public Optional<Component> getWindowContent() {
     return Optional.ofNullable(windowContent);

@@ -348,4 +348,11 @@ vaadin-dialog-overlay.fc-chat-assistant-dialog::part(content) {
     flex: 1;
     min-height: 0;
     overflow: auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.fc-chat-assistant-window-content > * {
+    flex: 1;
+    min-height: 0;
 }

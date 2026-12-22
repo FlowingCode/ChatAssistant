@@ -531,6 +531,14 @@ public class ChatAssistantLogicTest {
 
   // window content -----------------------------------------------------------
 
+  private static boolean isShownInTheWindow(ChatAssistant<?> ca, Component component) {
+    return component.getParent()
+        .filter(wrapper -> wrapper.getParent().orElse(null) == ca.container)
+        .filter(wrapper -> wrapper.getElement().getClassList()
+            .contains("fc-chat-assistant-window-content"))
+        .isPresent();
+  }
+
   @Test
   public void aWindowContent_isShownInPlaceOfTheConversation_untilItIsCleared() {
     ChatAssistant<Message> ca = newChatAssistant();
@@ -539,8 +547,7 @@ public class ChatAssistantLogicTest {
     ca.setWindowContent(home);
 
     assertEquals(home, ca.getWindowContent().orElseThrow());
-    assertEquals(ca.container, home.getParent().orElseThrow());
-    assertTrue(home.getClassNames().contains("fc-chat-assistant-window-content"));
+    assertTrue(isShownInTheWindow(ca, home));
     assertTrue(ca.container.getElement().hasAttribute("window-content"));
     assertNotNull(ca.getHeaderComponent().getParent().orElse(null));
 
@@ -548,8 +555,20 @@ public class ChatAssistantLogicTest {
 
     assertTrue(ca.getWindowContent().isEmpty());
     assertTrue(home.getParent().isEmpty());
-    assertFalse(home.getClassNames().contains("fc-chat-assistant-window-content"));
     assertFalse(ca.container.getElement().hasAttribute("window-content"));
+    assertEquals(3, ca.container.getChildren().count());
+  }
+
+  @Test
+  public void theClassesOfAWindowContent_stayTheCallers() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    Div home = new Div();
+    ca.setWindowContent(home);
+
+    home.setClassName("home");
+
+    assertEquals("home", home.getClassName());
+    assertTrue(isShownInTheWindow(ca, home));
   }
 
   @Test
@@ -562,8 +581,8 @@ public class ChatAssistantLogicTest {
     ca.setWindowContent(messages);
 
     assertTrue(home.getParent().isEmpty());
-    assertEquals(ca.container, messages.getParent().orElseThrow());
-    assertEquals(1, ca.container.getChildren().filter(c -> c == home || c == messages).count());
+    assertTrue(isShownInTheWindow(ca, messages));
+    assertEquals(4, ca.container.getChildren().count());
   }
 
   @Test
@@ -578,5 +597,16 @@ public class ChatAssistantLogicTest {
     assertEquals(ca.container, header.getParent().orElseThrow());
     assertEquals(home, ca.getWindowContent().orElseThrow());
     assertTrue(ca.container.getElement().hasAttribute("window-content"));
+  }
+
+  @Test
+  public void theConversation_cannotBeShownInPlaceOfItself() {
+    ChatAssistant<Message> ca = newChatAssistant();
+
+    assertThrows(IllegalArgumentException.class,
+        () -> ca.setWindowContent(ca.getHeaderComponent()));
+    assertThrows(IllegalArgumentException.class,
+        () -> ca.setWindowContent(ca.getFooterComponent()));
+    assertTrue(ca.getWindowContent().isEmpty());
   }
 }
