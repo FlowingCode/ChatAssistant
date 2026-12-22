@@ -169,8 +169,8 @@ chatAssistant.setWindowMaxWidth(700);
 ### Showing something else in the window
 
 The window can show another component in place of the conversation, such as a home page with the
-ways to get help. The component fills the window edge to edge, and the conversation keeps its
-state while hidden:
+ways to get help. The component fills the window without the padding of the conversation, and
+the conversation keeps its state while hidden:
 
 ```java
 chatAssistant.setWindowContent(home); // show the home page

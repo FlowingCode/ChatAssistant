@@ -1873,8 +1873,8 @@ public class ChatAssistant<T extends Message> extends Div {
   /**
    * Shows a component in the chat window in place of the conversation, such as a home page that
    * offers the ways to get help; {@code null} shows the conversation again. The header, the messages
-   * and the footer stay as they are while hidden, and the component fills the window edge to edge,
-   * so it lays out its own padding.
+   * and the footer stay as they are while hidden, and the component fills the window without the
+   * padding of the conversation, so it lays out its own.
    *
    * @param component the component to show, or {@code null} for the conversation
    */
