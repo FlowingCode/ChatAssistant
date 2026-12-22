@@ -309,6 +309,8 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
 
     const resizeHandler = () => updateCanDrag();
     window.addEventListener('resize', resizeHandler);
+    // The resizer stays the same element when the host is moved, so its listeners go with the rest
+    const listening = new AbortController();
 
     // Teardown on detach (run by the animated-fab custom element's disconnectedCallback, defined in
     // fc-chat-assistant-movement.js): drop this direction's window resize listener, disconnect its
@@ -318,6 +320,7 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
         window.removeEventListener('resize', resizeHandler);
         styleObserver?.disconnect();
         clearTimeout(fetchOverlayTimeout);
+        listening.abort();
         item[guard] = false;
         root['fc-chat-assistant-resize-' + direction + '-listener'] = null;
     });
@@ -344,7 +347,7 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
         else {
             item.classList.remove('active');
         }
-    });
+    }, { signal: listening.signal });
 
     item.addEventListener('pointerdown', (e) => {
         isDragging = isResizable() && config.shouldDrag();
@@ -355,16 +358,16 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
             item.classList.add('fc-chat-assistant-resize-resizing');
             config.setupDrag();
         }
-    });
+    }, { signal: listening.signal });
 
     item.addEventListener('pointermove', (e) => {
         if (!isDragging) return;
         config.handleResize(e);
-    });
+    }, { signal: listening.signal });
 
-    item.addEventListener('pointerup', (e) => stopDragging(e));
-    item.addEventListener('pointerleave', (e) => stopDragging(e));
-    item.addEventListener('pointercancel', (e) => stopDragging(e));
+    item.addEventListener('pointerup', (e) => stopDragging(e), { signal: listening.signal });
+    item.addEventListener('pointerleave', (e) => stopDragging(e), { signal: listening.signal });
+    item.addEventListener('pointercancel', (e) => stopDragging(e), { signal: listening.signal });
 
     function stopDragging(e) {
         const wasDragging = isDragging;
