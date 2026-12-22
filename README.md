@@ -17,6 +17,7 @@ Vaadin Add-on that displays a chat assistant floating window using [Material UI'
   corner position and margin, draggable or fixed, and viewport- or container-anchored placement.
 * A short message next to the FAB, like a speech bubble, that invites the user to open the chat
   and goes away after a while, when dismissed or when the chat window opens.
+* Another component in the chat window in place of the conversation, such as a home page.
 * Resizable chat window with eight drag handles, optional resize direction indicators, and
   configurable initial size with min/max bounds.
 * Responsive desktop/mobile modes with optional breakpoint-based auto-switching, plus listeners for
@@ -163,6 +164,17 @@ chatAssistant.setWindowWidth("400px");
 chatAssistant.setWindowHeight("500px");
 chatAssistant.setWindowMinWidth(300);   // bounds honored on open and while resizing
 chatAssistant.setWindowMaxWidth(700);
+```
+
+### Showing something else in the window
+
+The window can show another component in place of the conversation, such as a home page with the
+ways to get help. The component fills the window edge to edge, and the conversation keeps its
+state while hidden:
+
+```java
+chatAssistant.setWindowContent(home); // show the home page
+chatAssistant.setWindowContent(null); // show the conversation again
 ```
 
 ### Responsive / mobile mode
