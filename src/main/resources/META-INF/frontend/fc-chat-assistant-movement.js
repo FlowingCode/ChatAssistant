@@ -493,6 +493,48 @@ window.fcChatAssistantFabMenu = (root, item, menu) => {
     requestAnimationFrame(() => menu.querySelector('[role=menuitem]')?.focus({ preventScroll: true }));
 };
 
+// While the FAB offers actions, it opens their menu, so it tells assistive technology that instead of
+// the chat window: the popover writes its own state on the FAB whenever the window opens or closes,
+// and this writes the menu's back. Without actions, the popover's state is put back
+window.fcChatAssistantFabAria = (root, fab, menu, popover) => {
+    if (fab.__fcFabAria) {
+        return;
+    }
+    const set = (name, value) => {
+        if (value === null) {
+            fab.removeAttribute(name);
+        } else if (fab.getAttribute(name) !== value) {
+            fab.setAttribute(name, value);
+        }
+    };
+    let overridden = false;
+    const sync = () => {
+        if (fab.hasAttribute('data-fab-menu')) {
+            const opened = !menu.hidden;
+            overridden = true;
+            set('aria-haspopup', 'menu');
+            set('aria-expanded', String(opened));
+            set('aria-controls', opened && menu.id ? menu.id : null);
+        } else if (overridden) {
+            overridden = false;
+            set('aria-haspopup', 'dialog');
+            set('aria-expanded', String(!!popover.opened));
+            set('aria-controls', null);
+        }
+    };
+    const observers = [new MutationObserver(sync), new MutationObserver(sync)];
+    observers[0].observe(fab, { attributes: true,
+        attributeFilter: ['aria-haspopup', 'aria-expanded', 'aria-controls', 'data-fab-menu'] });
+    observers[1].observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+    fab.__fcFabAria = observers;
+    (root.__fcCleanups = root.__fcCleanups || []).push(() => {
+        observers.forEach(observer => observer.disconnect());
+        fab.__fcFabAria = null;
+        root['fc-chat-assistant-fab-aria'] = null;
+    });
+    sync();
+};
+
 // Shows the message next to the FAB and runs out its time, which stops while the pointer or the
 // keyboard focus is on it. The server ignores a timeout or a click whose generation is no longer
 // the current one, so a message that replaced another is neither hidden nor activated by the first.

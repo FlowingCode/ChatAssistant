@@ -75,6 +75,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.Builder;
@@ -542,6 +543,14 @@ public class ChatAssistant<T extends Message> extends Div {
         DEFAULT_DRAG_SENSITIVITY,
         fabPosition.name());
 
+    addComponentRefreshedListener(
+        "fc-chat-assistant-fab-aria",
+        "window.fcChatAssistantFabAria($0, $1, $2, $3);",
+        this.getElement(),
+        fab.getElement(),
+        fabMenu.getElement(),
+        chatWindow.getElement());
+
     if (mobileModeSwitchingEnabled) {
       addComponentRefreshedListener(
           "fc-chat-assistant-mobile-listener",
@@ -613,6 +622,8 @@ public class ChatAssistant<T extends Message> extends Div {
     fabMenu.getElement().setAttribute("role", "menu");
     fabMenu.getElement().setAttribute("aria-label", DEFAULT_FAB_MENU_LABEL);
     fabMenu.getElement().setAttribute("hidden", true);
+    // The FAB names the menu it controls while it is shown
+    fabMenu.setId(FAB_MENU_CLASS + "-" + UUID.randomUUID());
     fabWrapper.add(fabMenu);
     // A native button submits the form it sits in unless told otherwise
     fabMessageBody.getElement().setAttribute("type", "button");
@@ -656,6 +667,8 @@ public class ChatAssistant<T extends Message> extends Div {
     fabActions.addAll(replacement);
     fabMenu.removeAll();
     fabActions.forEach(action -> fabMenu.add(createFabMenuItem(action)));
+    // The FAB then opens the menu rather than the chat window, and says so to assistive technology
+    fab.getElement().setAttribute("data-fab-menu", !fabActions.isEmpty());
   }
 
   /**

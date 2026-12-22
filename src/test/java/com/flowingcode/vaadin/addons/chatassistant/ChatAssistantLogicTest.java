@@ -461,6 +461,16 @@ public class ChatAssistantLogicTest {
     assertTrue(ca.isOpened());
   }
 
+  /** The browser tells assistive technology the FAB opens a menu only while it offers actions */
+  @Test
+  public void theFabIsMarkedAsOpeningAMenu_whileItOffersActions() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    assertTrue(ca.fab.getElement().hasAttribute("data-fab-menu"));
+
+    ca.setFabActions(List.of());
+    assertFalse(ca.fab.getElement().hasAttribute("data-fab-menu"));
+  }
+
   @Test
   public void theMenuIsNotOpenedWithoutActions() {
     assertFalse(newChatAssistant().openFabMenu());
