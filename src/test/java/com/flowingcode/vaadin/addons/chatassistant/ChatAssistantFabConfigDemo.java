@@ -28,6 +28,9 @@ import com.flowingcode.vaadin.addons.demo.SourcePosition;
 import com.vaadin.flow.component.avatar.Avatar;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.dependency.CssImport;
+import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.html.H3;
+import com.vaadin.flow.component.html.Paragraph;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.icon.VaadinIcon;
@@ -170,6 +173,21 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
     Button noActions =
         new Button("Open directly", ev -> chatAssistant.setFabActions(List.of()));
 
+    // The window can show something else than the conversation, such as a home page
+    Div home = new Div();
+    home.getStyle().set("padding", "var(--lumo-space-l)");
+    home.add(new H3("Hi there"), new Paragraph("How can we help you today?"),
+        new Button("Start a conversation", ev -> chatAssistant.setWindowContent(null)));
+    Button showHome =
+        new Button(
+            "Show a home page",
+            ev -> {
+              chatAssistant.setWindowContent(home);
+              chatAssistant.open();
+            });
+    Button showChat =
+        new Button("Show the conversation", ev -> chatAssistant.setWindowContent(null));
+
     // Seed the conversation and open the window so the styling and resize hints are visible.
     chatAssistant.sendMessage(
         Message.builder()
@@ -186,6 +204,7 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
         section("Behavior", movable, resizable, indicators),
         section("Message", greet, reply),
         section("Actions", actions, noActions),
+        section("Window content", showHome, showChat),
         chatAssistant);
   }
 

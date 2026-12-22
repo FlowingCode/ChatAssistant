@@ -528,4 +528,85 @@ public class ChatAssistantLogicTest {
 
     assertEquals(List.of(true, false), toggles);
   }
+
+  // window content -----------------------------------------------------------
+
+  private static boolean isShownInTheWindow(ChatAssistant<?> ca, Component component) {
+    return component.getParent()
+        .filter(wrapper -> wrapper.getParent().orElse(null) == ca.container)
+        .filter(wrapper -> wrapper.getElement().getClassList()
+            .contains("fc-chat-assistant-window-content"))
+        .isPresent();
+  }
+
+  @Test
+  public void aWindowContent_isShownInPlaceOfTheConversation_untilItIsCleared() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    Div home = new Div();
+
+    ca.setWindowContent(home);
+
+    assertEquals(home, ca.getWindowContent().orElseThrow());
+    assertTrue(isShownInTheWindow(ca, home));
+    assertTrue(ca.container.getElement().hasAttribute("window-content"));
+    assertNotNull(ca.getHeaderComponent().getParent().orElse(null));
+
+    ca.setWindowContent(null);
+
+    assertTrue(ca.getWindowContent().isEmpty());
+    assertTrue(home.getParent().isEmpty());
+    assertFalse(ca.container.getElement().hasAttribute("window-content"));
+    assertEquals(3, ca.container.getChildren().count());
+  }
+
+  @Test
+  public void theClassesOfAWindowContent_stayTheCallers() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    Div home = new Div();
+    ca.setWindowContent(home);
+
+    home.setClassName("home");
+
+    assertEquals("home", home.getClassName());
+    assertTrue(isShownInTheWindow(ca, home));
+  }
+
+  @Test
+  public void anotherWindowContent_replacesTheOneShown() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    Div home = new Div();
+    Div messages = new Div();
+
+    ca.setWindowContent(home);
+    ca.setWindowContent(messages);
+
+    assertTrue(home.getParent().isEmpty());
+    assertTrue(isShownInTheWindow(ca, messages));
+    assertEquals(4, ca.container.getChildren().count());
+  }
+
+  @Test
+  public void aHeaderSetWhileAWindowContentIsShown_waitsBehindIt() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    Div home = new Div();
+    Div header = new Div();
+    ca.setWindowContent(home);
+
+    ca.setHeaderComponent(header);
+
+    assertEquals(ca.container, header.getParent().orElseThrow());
+    assertEquals(home, ca.getWindowContent().orElseThrow());
+    assertTrue(ca.container.getElement().hasAttribute("window-content"));
+  }
+
+  @Test
+  public void theConversation_cannotBeShownInPlaceOfItself() {
+    ChatAssistant<Message> ca = newChatAssistant();
+
+    assertThrows(IllegalArgumentException.class,
+        () -> ca.setWindowContent(ca.getHeaderComponent()));
+    assertThrows(IllegalArgumentException.class,
+        () -> ca.setWindowContent(ca.getFooterComponent()));
+    assertTrue(ca.getWindowContent().isEmpty());
+  }
 }
