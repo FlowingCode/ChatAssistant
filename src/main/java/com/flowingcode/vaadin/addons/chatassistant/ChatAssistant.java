@@ -75,6 +75,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -106,6 +107,8 @@ public class ChatAssistant<T extends Message> extends Div {
   protected final Popover chatWindow = new Popover();
   protected final Div overlay = new Div();
   protected final VerticalLayout container = new VerticalLayout();
+  // Shown in the window in place of the conversation, or null to show the conversation
+  private Component windowContent;
 
   /** The resize handle directions, in creation order. */
   private static final List<String> RESIZER_DIRECTIONS =
@@ -140,6 +143,9 @@ public class ChatAssistant<T extends Message> extends Div {
   private static final String DEFAULT_UNREAD_BADGE_CLASS = "fc-chat-assistant-unread-badge";
   private static final String FAB_MESSAGE_CLASS = "fc-chat-assistant-fab-message";
   private static final String FAB_MENU_CLASS = "fc-chat-assistant-fab-menu";
+  private static final String CONTAINER_CLASS = "fc-chat-assistant-container";
+  private static final String WINDOW_CONTENT_CLASS = "fc-chat-assistant-window-content";
+  private static final String WINDOW_CONTENT_ATTRIBUTE = "window-content";
   private static final String DEFAULT_FAB_MENU_LABEL = "Actions";
   private static final String DEFAULT_FAB_MESSAGE_CLOSE_LABEL = "Close";
   private static final String DEFAULT_MESSAGE_INPUT_CLASS = "fc-chat-assistant-message-input";
@@ -1679,6 +1685,7 @@ public class ChatAssistant<T extends Message> extends Div {
     // scroll instead of overflowing (the standard flexbox min-content fix).
     this.content.getStyle().set("flex", "1").setMinHeight("0");
     this.container.add(this.headerComponent, this.content, this.footerContainer);
+    this.container.addClassName(CONTAINER_CLASS);
     this.container.setPadding(true);
     this.container.setMargin(false);
     this.container.setSpacing(false);
@@ -1861,6 +1868,39 @@ public class ChatAssistant<T extends Message> extends Div {
    */
   public Component getFooterComponent() {
     return this.footerContainer;
+  }
+
+  /**
+   * Shows a component in the chat window in place of the conversation, such as a home page that
+   * offers the ways to get help; {@code null} shows the conversation again. The header, the messages
+   * and the footer stay as they are while hidden, and the component fills the window edge to edge,
+   * so it lays out its own padding.
+   *
+   * @param component the component to show, or {@code null} for the conversation
+   */
+  public void setWindowContent(Component component) {
+    if (component == windowContent) {
+      return;
+    }
+    if (windowContent != null) {
+      windowContent.getElement().getClassList().remove(WINDOW_CONTENT_CLASS);
+      container.remove(windowContent);
+    }
+    windowContent = component;
+    if (component != null) {
+      component.getElement().getClassList().add(WINDOW_CONTENT_CLASS);
+      container.add(component);
+    }
+    container.getElement().setAttribute(WINDOW_CONTENT_ATTRIBUTE, component != null);
+  }
+
+  /**
+   * Returns the component shown in the chat window in place of the conversation.
+   *
+   * @return the component, or empty while the window shows the conversation
+   */
+  public Optional<Component> getWindowContent() {
+    return Optional.ofNullable(windowContent);
   }
 
   /**

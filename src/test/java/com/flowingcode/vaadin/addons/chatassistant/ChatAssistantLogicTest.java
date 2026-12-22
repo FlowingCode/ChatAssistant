@@ -528,4 +528,55 @@ public class ChatAssistantLogicTest {
 
     assertEquals(List.of(true, false), toggles);
   }
+
+  // window content -----------------------------------------------------------
+
+  @Test
+  public void aWindowContent_isShownInPlaceOfTheConversation_untilItIsCleared() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    Div home = new Div();
+
+    ca.setWindowContent(home);
+
+    assertEquals(home, ca.getWindowContent().orElseThrow());
+    assertEquals(ca.container, home.getParent().orElseThrow());
+    assertTrue(home.getClassNames().contains("fc-chat-assistant-window-content"));
+    assertTrue(ca.container.getElement().hasAttribute("window-content"));
+    assertNotNull(ca.getHeaderComponent().getParent().orElse(null));
+
+    ca.setWindowContent(null);
+
+    assertTrue(ca.getWindowContent().isEmpty());
+    assertTrue(home.getParent().isEmpty());
+    assertFalse(home.getClassNames().contains("fc-chat-assistant-window-content"));
+    assertFalse(ca.container.getElement().hasAttribute("window-content"));
+  }
+
+  @Test
+  public void anotherWindowContent_replacesTheOneShown() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    Div home = new Div();
+    Div messages = new Div();
+
+    ca.setWindowContent(home);
+    ca.setWindowContent(messages);
+
+    assertTrue(home.getParent().isEmpty());
+    assertEquals(ca.container, messages.getParent().orElseThrow());
+    assertEquals(1, ca.container.getChildren().filter(c -> c == home || c == messages).count());
+  }
+
+  @Test
+  public void aHeaderSetWhileAWindowContentIsShown_waitsBehindIt() {
+    ChatAssistant<Message> ca = newChatAssistant();
+    Div home = new Div();
+    Div header = new Div();
+    ca.setWindowContent(home);
+
+    ca.setHeaderComponent(header);
+
+    assertEquals(ca.container, header.getParent().orElseThrow());
+    assertEquals(home, ca.getWindowContent().orElseThrow());
+    assertTrue(ca.container.getElement().hasAttribute("window-content"));
+  }
 }
