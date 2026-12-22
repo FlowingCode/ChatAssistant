@@ -27,13 +27,19 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import com.flowingcode.vaadin.addons.chatassistant.ChatAssistant.FabMessageClosedEvent;
+import com.flowingcode.vaadin.addons.chatassistant.model.FabAction;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
+import com.vaadin.flow.component.ClickEvent;
+import com.vaadin.flow.component.Component;
+import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.html.Div;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.Test;
 
 /**
@@ -358,5 +364,168 @@ public class ChatAssistantLogicTest {
     assertEquals(FabMessage.DEFAULT_DURATION, FabMessage.builder().text("Hi").build().getDuration());
     assertThrows(IllegalArgumentException.class,
         () -> FabMessage.builder().text("Hi").duration(Duration.ofSeconds(-1)).build());
+  }
+
+  private ChatAssistant<Message> withActions(FabAction... actions) {
+    ChatAssistant<Message> ca = newChatAssistant();
+    ca.setFabActions(List.of(actions));
+    return ca;
+  }
+
+  /** Clicks the menu item at the given position, as the user does */
+  private static void choose(ChatAssistant<Message> ca, int index) throws Exception {
+    java.lang.reflect.Field field = ChatAssistant.class.getDeclaredField("fabMenu");
+    field.setAccessible(true);
+    Component item = ((Div) field.get(ca)).getChildren().toList().get(index);
+    ComponentUtil.fireEvent(item, new ClickEvent<>(item));
+  }
+
+  @Test
+  public void fabWithoutActions_opensTheWindow() {
+    ChatAssistant<Message> ca = newChatAssistant();
+
+    ca.onClick();
+
+    assertTrue(ca.isOpened());
+    assertFalse(ca.isFabMenuOpened());
+  }
+
+  @Test
+  public void fabWithActions_togglesTheMenuInsteadOfTheWindow() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+
+    ca.onClick();
+    assertTrue(ca.isFabMenuOpened());
+    assertFalse(ca.isOpened());
+
+    ca.onClick();
+    assertFalse(ca.isFabMenuOpened());
+    assertFalse(ca.isOpened());
+  }
+
+  @Test
+  public void choosingAnAction_runsItAndClosesTheMenu() throws Exception {
+    AtomicInteger runs = new AtomicInteger();
+    ChatAssistant<Message> ca = withActions(
+        FabAction.builder().text("Ask").build(),
+        FabAction.builder().text("Docs").onClick(runs::incrementAndGet).build());
+    ca.openFabMenu();
+
+    choose(ca, 1);
+
+    assertEquals(1, runs.get());
+    assertFalse(ca.isFabMenuOpened());
+    assertFalse(ca.isOpened());
+  }
+
+  @Test
+  public void anActionWithoutItsOwnClick_opensTheWindow() throws Exception {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    ca.openFabMenu();
+
+    choose(ca, 0);
+
+    assertTrue(ca.isOpened());
+  }
+
+  @Test
+  public void openingTheMenu_hidesTheFabMessage_andBlocksNewOnes() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    ca.showFabMessage("Need help?", Duration.ofSeconds(10));
+
+    assertTrue(ca.openFabMenu());
+
+    assertFalse(ca.isFabMessageVisible());
+    assertFalse(ca.showFabMessage("Need help?", Duration.ofSeconds(10)));
+  }
+
+  @Test
+  public void openingTheWindow_closesTheMenu() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    ca.openFabMenu();
+
+    ca.open();
+
+    assertFalse(ca.isFabMenuOpened());
+  }
+
+  @Test
+  public void removingTheActions_closesTheMenu_andTheFabOpensTheWindowAgain() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    ca.openFabMenu();
+
+    ca.setFabActions(List.of());
+    assertFalse(ca.isFabMenuOpened());
+
+    ca.onClick();
+    assertTrue(ca.isOpened());
+  }
+
+  /** The browser tells assistive technology the FAB opens a menu only while it offers actions */
+  @Test
+  public void theFabIsMarkedAsOpeningAMenu_whileItOffersActions() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    assertTrue(ca.fab.getElement().hasAttribute("data-fab-menu"));
+
+    ca.setFabActions(List.of());
+    assertFalse(ca.fab.getElement().hasAttribute("data-fab-menu"));
+  }
+
+  @Test
+  public void theMenuIsNotOpenedWithoutActions() {
+    assertFalse(newChatAssistant().openFabMenu());
+  }
+
+  @Test
+  public void aClickThatArrivesAfterTheMenuClosed_doesNothing() throws Exception {
+    AtomicInteger runs = new AtomicInteger();
+    ChatAssistant<Message> ca =
+        withActions(FabAction.builder().text("Docs").onClick(runs::incrementAndGet).build());
+    ca.openFabMenu();
+    ca.closeFabMenu();
+
+    choose(ca, 0);
+
+    assertEquals(0, runs.get());
+    assertFalse(ca.isOpened());
+  }
+
+  @Test
+  public void settingTheActionsItReturns_keepsThem() {
+    ChatAssistant<Message> ca = withActions(
+        FabAction.builder().text("Ask").build(), FabAction.builder().text("Docs").build());
+
+    ca.setFabActions(ca.getFabActions());
+
+    assertEquals(2, ca.getFabActions().size());
+  }
+
+  @Test
+  public void aNullAction_isRefused_andTheActionsStay() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    List<FabAction> withNull = new ArrayList<>();
+    withNull.add(null);
+
+    assertThrows(NullPointerException.class, () -> ca.setFabActions(withNull));
+    assertEquals(1, ca.getFabActions().size());
+  }
+
+  @Test
+  public void anActionWithoutText_isRefused() {
+    assertThrows(IllegalArgumentException.class, () -> FabAction.builder().text(" ").build());
+  }
+
+  @Test
+  public void theMenuTellsWhenItOpensAndCloses() {
+    ChatAssistant<Message> ca = withActions(FabAction.builder().text("Ask").build());
+    List<Boolean> toggles = new ArrayList<>();
+    ca.addFabMenuToggleListener(ev -> toggles.add(ev.isOpened()));
+
+    ca.openFabMenu();
+    ca.openFabMenu();
+    ca.closeFabMenu();
+    ca.closeFabMenu();
+
+    assertEquals(List.of(true, false), toggles);
   }
 }

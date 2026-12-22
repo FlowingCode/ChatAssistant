@@ -334,7 +334,7 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     });
 
     item.addEventListener('click', (e) => {
-        if (!fcChatAssistantFromFabMessage(e)) onFabClick();
+        if (!fcChatAssistantFromFabMessage(e)) onFabClick(e);
     });
     // The FAB settles after a drag or a resize with a transition; the message follows its final place
     item.addEventListener('transitionend', () => fcChatAssistantPlaceFabMessage(item));
@@ -360,8 +360,10 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
         }
     }
 
-    function onFabClick() {
-        if(!fab.hasAttribute('movable') || !fab.hasAttribute('anchored')) {
+    // A movable FAB opens on the release of a pointer that did not drag it, so its click is ignored;
+    // a click from the keyboard or an assistive technology, which comes with no pointer, is not
+    function onFabClick(e) {
+        if(!fab.hasAttribute('movable') || !fab.hasAttribute('anchored') || e.detail === 0) {
             root.$server?.onClick();
         }
     }
@@ -401,23 +403,137 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     updatePosition();
 };
 
-// Whether a pointer event comes from the message next to the FAB, which sits in the FAB's wrapper
-// but must neither drag nor toggle it.
+// Whether a pointer event comes from the message or the menu next to the FAB, which sit in the
+// FAB's wrapper but must neither drag nor toggle it.
 function fcChatAssistantFromFabMessage(e) {
-    return e.composedPath().some(el => el.classList?.contains('fc-chat-assistant-fab-message'));
+    return e.composedPath().some(el => el.classList?.contains('fc-chat-assistant-fab-message')
+        || el.classList?.contains('fc-chat-assistant-fab-menu'));
 }
 
-// Puts the message next to the FAB on the side with more room: above or below it, and aligned with
-// its edge nearest the middle of the viewport, so it never leaves the screen.
+// Puts the message and the menu next to the FAB on the side with more room: above or below it, and
+// aligned with its edge nearest the middle of the viewport. What would still leave the screen is
+// moved back into it, and the menu scrolls when it is taller than the room it has.
 function fcChatAssistantPlaceFabMessage(item) {
-    const message = item.querySelector('.fc-chat-assistant-fab-message');
-    if (!message || message.hidden) {
+    const rect = item.getBoundingClientRect();
+    const margin = 8;
+    item.querySelectorAll('.fc-chat-assistant-fab-message, .fc-chat-assistant-fab-menu').forEach(next => {
+        if (next.hidden) {
+            return;
+        }
+        const below = rect.top < window.innerHeight - rect.bottom;
+        next.toggleAttribute('below', below);
+        next.toggleAttribute('start', rect.left + rect.width / 2 < window.innerWidth / 2);
+        // The menu's padding, which holds the shadows of its actions, takes room too
+        const padding = next.classList.contains('fc-chat-assistant-fab-menu') ? 32 : 0;
+        next.style.maxHeight = Math.max(0, (below ? window.innerHeight - rect.bottom : rect.top)
+            - 12 - margin + padding) + 'px';
+        next.style.translate = '';
+        const placed = next.getBoundingClientRect();
+        const shift = placed.left < margin ? margin - placed.left
+            : placed.right > window.innerWidth - margin ? window.innerWidth - margin - placed.right : 0;
+        if (shift) {
+            next.style.translate = shift + 'px 0';
+        }
+    });
+}
+
+// The focus was on the menu that just closed: it goes back to the FAB, unless it moved on. The menu
+// may sit in a shadow root, whose focused element the document only knows as the root's host
+window.fcChatAssistantFabMenuClosed = (item, menu) => {
+    const active = menu.getRootNode().activeElement ?? document.activeElement;
+    if (menu.__fcFabMenuFocused || !active || active === document.body || menu.contains(active)) {
+        item.querySelector('.fc-chat-assistant-fab')?.focus({ preventScroll: true });
+    }
+    menu.__fcFabMenuFocused = false;
+};
+
+// Shows the menu of actions next to the FAB with the focus on its first action. The arrow keys move
+// through the actions; Escape, or a click outside the FAB and its menu, dismisses it.
+window.fcChatAssistantFabMenu = (root, item, menu) => {
+    fcChatAssistantPlaceFabMessage(item);
+    if (!menu.__fcFabMenu) {
+        const listening = new AbortController();
+        const options = { signal: listening.signal };
+        menu.__fcFabMenu = listening;
+        const items = () => [...menu.querySelectorAll('[role=menuitem]')];
+        // Whether the focus is in the menu, which hiding it may already have moved elsewhere
+        menu.addEventListener('focusin', () => { menu.__fcFabMenuFocused = true; }, options);
+        menu.addEventListener('focusout', e => {
+            if (!menu.contains(e.relatedTarget)) menu.__fcFabMenuFocused = false;
+        }, options);
+        menu.addEventListener('keydown', e => {
+            const all = items();
+            const at = all.indexOf(e.composedPath().find(el => all.includes(el)));
+            const next = { ArrowDown: at + 1, ArrowUp: at - 1, Home: 0, End: all.length - 1 }[e.key];
+            if (next !== undefined && all.length) {
+                e.preventDefault();
+                all[(next + all.length) % all.length].focus();
+            } else if (e.key === 'Escape') {
+                e.preventDefault();
+                root.$server?.onFabMenuDismissed();
+            } else if (e.key === 'Tab') {
+                // Leaving the menu with the keyboard closes it, as a click elsewhere does, and the
+                // focus goes on to where the key takes it
+                menu.__fcFabMenuFocused = false;
+                root.$server?.onFabMenuDismissed();
+            }
+        }, options);
+        const outside = e => {
+            if (!menu.hidden && !e.composedPath().includes(item)) {
+                root.$server?.onFabMenuDismissed();
+            }
+        };
+        document.addEventListener('pointerdown', outside, { capture: true, signal: listening.signal });
+        (root.__fcCleanups = root.__fcCleanups || []).push(() => {
+            listening.abort();
+            menu.__fcFabMenu = null;
+        });
+    }
+    menu.scrollTop = 0;
+    requestAnimationFrame(() => menu.querySelector('[role=menuitem]')?.focus({ preventScroll: true }));
+};
+
+// While the FAB offers actions, it opens their menu, so it tells assistive technology that instead of
+// the chat window: the popover writes its own state on the FAB whenever the window opens or closes,
+// and this writes the menu's back. Without actions, the popover's state is put back
+window.fcChatAssistantFabAria = (root, fab, menu, popover) => {
+    if (fab.__fcFabAria) {
         return;
     }
-    const rect = item.getBoundingClientRect();
-    message.toggleAttribute('below', rect.top < window.innerHeight - rect.bottom);
-    message.toggleAttribute('start', rect.left + rect.width / 2 < window.innerWidth / 2);
-}
+    const set = (name, value) => {
+        if (value === null) {
+            fab.removeAttribute(name);
+        } else if (fab.getAttribute(name) !== value) {
+            fab.setAttribute(name, value);
+        }
+    };
+    let overridden = false;
+    const sync = () => {
+        if (fab.hasAttribute('data-fab-menu')) {
+            const opened = !menu.hidden;
+            overridden = true;
+            set('aria-haspopup', 'menu');
+            set('aria-expanded', String(opened));
+            set('aria-controls', opened && menu.id ? menu.id : null);
+        } else if (overridden) {
+            overridden = false;
+            set('aria-haspopup', 'dialog');
+            set('aria-expanded', String(!!popover.opened));
+            set('aria-controls', null);
+        }
+    };
+    const observers = [new MutationObserver(sync), new MutationObserver(sync)];
+    observers[0].observe(fab, { attributes: true,
+        attributeFilter: ['aria-haspopup', 'aria-expanded', 'aria-controls', 'data-fab-menu'] });
+    observers[1].observe(menu, { attributes: true, attributeFilter: ['hidden'] });
+    fab.__fcFabAria = observers;
+    (root.__fcCleanups = root.__fcCleanups || []).push(() => {
+        observers.forEach(observer => observer.disconnect());
+        fab.__fcFabAria = null;
+        root['fc-chat-assistant-fab-aria'] = null;
+    });
+    sync();
+};
 
 // Shows the message next to the FAB and runs out its time, which stops while the pointer or the
 // keyboard focus is on it. The server ignores a timeout or a click whose generation is no longer
