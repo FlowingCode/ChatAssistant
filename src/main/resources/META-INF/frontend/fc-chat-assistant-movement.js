@@ -194,6 +194,8 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
         return;
     }
     item[guard] = true;
+    // The wrapper stays the same element when the host is moved, so its listeners go with the rest
+    const listening = new AbortController();
     const margin = parseFloat(marginRaw);
     const sensitivity = parseFloat(sensitivityRaw);
     const sizeTransition = 'transform 0.2s ease';
@@ -237,6 +239,7 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
         // behind in <body>; on reattach this function re-runs and re-portals it.
         fcChatAssistantRestoreFab(item);
         // Clear the init guards so movement re-initializes on reattach.
+        listening.abort();
         item[guard] = false;
         root['fc-chat-assistant-drag-listener'] = null;
     });
@@ -312,7 +315,7 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
         item.style.transition = sizeTransition;
         initialPosition.x = position.x;
         initialPosition.y = position.y;
-    });
+    }, { signal: listening.signal });
 
     item.addEventListener('pointermove', (e) => {
         if (!isDragging) return;
@@ -329,12 +332,12 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
         position.x = nextX;
         position.y = nextY;
         updatePosition();
-    });
+    }, { signal: listening.signal });
 
-    item.addEventListener('click', () => onFabClick());
-    item.addEventListener('pointerup', (e) => stopDragging(e));
-    item.addEventListener('pointerleave', (e) => stopDragging(e));
-    item.addEventListener('pointercancel', (e) => stopDragging(e));
+    item.addEventListener('click', () => onFabClick(), { signal: listening.signal });
+    item.addEventListener('pointerup', (e) => stopDragging(e), { signal: listening.signal });
+    item.addEventListener('pointerleave', (e) => stopDragging(e), { signal: listening.signal });
+    item.addEventListener('pointercancel', (e) => stopDragging(e), { signal: listening.signal });
 
     function stopDragging(e) {
         if(isDragging) {
