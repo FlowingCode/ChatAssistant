@@ -173,6 +173,15 @@ storage, for as long as the user comes back within the given time:
 chatAssistant.setWindowSizeMemory(Duration.ofDays(30));
 ```
 
+### Maximizing the window
+
+The window can cover the whole page, and come back to the size it had; Escape brings it back too:
+
+```java
+chatAssistant.setMaximized(true);
+chatAssistant.addMaximizedChangedListener(ev -> updateButton(ev.isMaximized()));
+```
+
 ### Styling the window
 
 The window's resize handles are thin strips along its edges that take the pointer only while they

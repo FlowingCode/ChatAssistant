@@ -333,6 +333,23 @@ vaadin-dialog-overlay.fc-chat-assistant-dialog::part(content) {
 .fc-chat-assistant-resize-handle[edge='bottom-left']  { bottom: 0; left: 0; }
 .fc-chat-assistant-resize-handle[edge='bottom-right'] { bottom: 0; right: 0; }
 
+/* A maximized window covers the page: no room around it (Vaadin 24 places the overlay, Vaadin 25
+   insets it by a custom property) and no rounded corners */
+vaadin-dialog-overlay.fc-chat-assistant-maximized {
+    inset: 0;
+}
+
+vaadin-dialog.fc-chat-assistant-maximized {
+    --vaadin-overlay-viewport-inset: 0px;
+}
+
+vaadin-dialog-overlay.fc-chat-assistant-maximized::part(overlay),
+vaadin-dialog.fc-chat-assistant-maximized::part(overlay) {
+    border-radius: 0;
+    max-width: none;
+    max-height: none;
+}
+
 /* Specific cursors for each corner */
 .fc-chat-assistant-resize-bottom-left.active { cursor: sw-resize; }
 .fc-chat-assistant-resize-bottom-right.active   { cursor: se-resize; }

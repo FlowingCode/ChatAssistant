@@ -122,6 +122,13 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
                   "Resize hints visible: " + chatAssistant.isResizeIndicatorsVisible());
             });
 
+    Button maximize =
+        new Button(
+            "Toggle maximized",
+            ev -> {
+              chatAssistant.setMaximized(!chatAssistant.isMaximized());
+              chatAssistant.open();
+            });
     Button grip =
         new Button(
             "Toggle grip hints",
@@ -259,7 +266,7 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
     add(
         section("Size variants", small, large, defaultSize),
         section("Color variants", success, error, contrast, clearColors),
-        section("Behavior", movable, resizable, indicators, grip, hover),
+        section("Behavior", movable, resizable, indicators, grip, hover, maximize),
         section("Message", greet, reply),
         section("Actions", actions, noActions),
         section("Window content", showHome, showChat, noPadding, showDetails),

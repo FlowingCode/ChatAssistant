@@ -123,6 +123,8 @@ public class ChatAssistant<T extends Message> extends Div {
   private final Div bodyWrapper = new Div();
   private final Set<WindowVariant> windowVariants = EnumSet.noneOf(WindowVariant.class);
   private ResizeIndicatorStyle resizeIndicatorStyle = ResizeIndicatorStyle.ARROW;
+  // Whether the window covers the whole page, as the dialog of mobile mode
+  private boolean maximized;
   private boolean resizeIndicatorsOnHover;
 
   /** The resize handle directions, in creation order. */
@@ -176,6 +178,7 @@ public class ChatAssistant<T extends Message> extends Div {
   private static final String WINDOW_CLASS = "fc-chat-assistant-window";
   private static final String BODY_CLASS = "fc-chat-assistant-body";
   private static final String NO_PADDING_THEME = "no-padding";
+  private static final String MAXIMIZED_CLASS = "fc-chat-assistant-maximized";
   // Theme-agnostic token fallback chains (Lumo token, then Aura token, then a literal) so the badge
   // renders correctly under both the Lumo and Aura themes of Vaadin 25.
   private static final String DEFAULT_UNREAD_BADGE_BACKGROUND ="var(--lumo-warning-color, var(--aura-accent-color, #e07a00))";
@@ -435,6 +438,15 @@ public class ChatAssistant<T extends Message> extends Div {
     mobileChatWindow.setDraggable(false);
     mobileChatWindow.setResizable(false);
     mobileChatWindow.addClassName(DEFAULT_DIALOG_TAG);
+    // Escape, while maximized, brings the window back to its normal size rather than closing it
+    mobileChatWindow.addDialogCloseActionListener(
+        ev -> {
+          if (maximized && !isMobile()) {
+            applyMaximized(false, true);
+          } else {
+            close();
+          }
+        });
     // The dialog content is laid out on open; re-deliver the current size to each listener, matching
     // the desktop popover behavior (once-per-open initial delivery).
     mobileChatWindow.addOpenedChangeListener(
@@ -1291,25 +1303,124 @@ public class ChatAssistant<T extends Message> extends Div {
   public void open() {
     closeFabMessage(FabMessageClosedEvent.Reason.OPENED, false);
     closeFabMenu();
-    if (isMobile()) {
+    if (usesDialog()) {
       mobileChatWindow.open();
     } else {
       chatWindow.open();
     }
   }
 
-  /** Closes the chat window. */
+  /** Closes the chat window, which then opens again at its normal size if it was maximized. */
   public void close() {
-    if (isMobile()) {
+    if (usesDialog()) {
       mobileChatWindow.close();
     } else {
       chatWindow.close();
+    }
+    if (maximized) {
+      applyMaximized(false, false);
     }
   }
 
   /** Returns true if the chat window is opened, false otherwise. */
   public boolean isOpened() {
-    return isMobile() ? mobileChatWindow.isOpened() : chatWindow.isOpened();
+    return usesDialog() ? mobileChatWindow.isOpened() : chatWindow.isOpened();
+  }
+
+  /**
+   * Shows the chat window over the whole page, or back at its normal size. The window keeps its
+   * normal size, including one the user resized it to, for when it is restored; Escape restores
+   * it, and closing the window does too, so that it opens at its normal size again. Maximizing a
+   * closed window does not open it. In {@link ChatAssistantMode#MOBILE} mode the window covers the
+   * page anyway.
+   *
+   * @since 5.3.0
+   * @param maximized whether the window covers the whole page
+   */
+  public void setMaximized(boolean maximized) {
+    applyMaximized(maximized, false);
+  }
+
+  /**
+   * Returns whether the chat window covers the whole page because it was maximized.
+   *
+   * @since 5.3.0
+   * @see #setMaximized(boolean)
+   */
+  public boolean isMaximized() {
+    return maximized;
+  }
+
+  /**
+   * Adds a listener notified when the chat window is maximized or restored.
+   *
+   * @since 5.3.0
+   * @param listener the listener to add
+   * @return a registration for removing the listener
+   */
+  public Registration addMaximizedChangedListener(
+      ComponentEventListener<MaximizedChangedEvent> listener) {
+    return addListener(MaximizedChangedEvent.class, listener);
+  }
+
+  /**
+   * Fired when the chat window is maximized or restored.
+   *
+   * @since 5.3.0
+   */
+  public static class MaximizedChangedEvent extends ComponentEvent<ChatAssistant<?>> {
+
+    private final boolean maximized;
+
+    protected MaximizedChangedEvent(ChatAssistant<?> source, boolean fromClient, boolean maximized) {
+      super(source, fromClient);
+      this.maximized = maximized;
+    }
+
+    /** Returns whether the window covers the whole page now. */
+    public boolean isMaximized() {
+      return maximized;
+    }
+  }
+
+  private void applyMaximized(boolean maximized, boolean fromClient) {
+    if (this.maximized == maximized) {
+      return;
+    }
+    final boolean wasOpened = isOpened();
+    this.maximized = maximized;
+    mobileChatWindow.setClassName(MAXIMIZED_CLASS, maximized);
+    updateContainerPadding();
+    placeContainer(wasOpened);
+    fireEvent(new MaximizedChangedEvent(this, fromClient, maximized));
+  }
+
+  // The window shows as the full-screen dialog in mobile mode and while maximized
+  private boolean usesDialog() {
+    return isMobile() || maximized;
+  }
+
+  // Puts the conversation in the surface the window uses now, open if the window was
+  private void placeContainer(boolean wasOpened) {
+    if (usesDialog()) {
+      if (overlay.getChildren().anyMatch(child -> child == container)) {
+        overlay.remove(container);
+        mobileChatWindow.add(container);
+      }
+      if (wasOpened) {
+        chatWindow.close();
+        mobileChatWindow.open();
+      }
+    } else {
+      if (mobileChatWindow.getChildren().anyMatch(child -> child == container)) {
+        mobileChatWindow.remove(container);
+        overlay.add(container);
+      }
+      if (wasOpened) {
+        mobileChatWindow.close();
+        chatWindow.open();
+      }
+    }
   }
 
   /** Returns true if the component is currently in {@link ChatAssistantMode#MOBILE} mode. */
@@ -1439,10 +1550,10 @@ public class ChatAssistant<T extends Message> extends Div {
     updateContainerPadding();
   }
 
-  // The conversation is padded on desktop unless the window takes no padding
+  // The conversation is padded in the popover, unless the window takes no padding; the dialog has
+  // padding of its own
   private void updateContainerPadding() {
-    container.setPadding(
-        mode != ChatAssistantMode.MOBILE && !windowVariants.contains(WindowVariant.NO_PADDING));
+    container.setPadding(!usesDialog() && !windowVariants.contains(WindowVariant.NO_PADDING));
   }
 
   /**
@@ -2278,32 +2389,12 @@ public class ChatAssistant<T extends Message> extends Div {
     boolean wasOpened = isOpened();
     this.mode = mode;
     updateContainerPadding();
-    if (mobile) {
-      if (overlay.getChildren().anyMatch(child -> child == container)) {
-        overlay.remove(container);
-        mobileChatWindow.add(container);
-      }
-      // Mobile mode always disables dragging. The desktop preference is retained in
-      // desktopFabMovablePreference (setFabMovable does not overwrite it while in mobile mode) and
-      // restored when leaving mobile, so isFabMovable() honestly reports false here.
-      setFabMovable(false);
-      // The popover would otherwise stay open with no content; move the open state to the dialog.
-      if (wasOpened) {
-        chatWindow.close();
-        mobileChatWindow.open();
-      }
-    } else {
-      if (mobileChatWindow.getChildren().anyMatch(child -> child == container)) {
-        mobileChatWindow.remove(container);
-        overlay.add(container);
-      }
-      setFabMovable(this.desktopFabMovablePreference);
-      // Move the open state from the dialog back to the popover.
-      if (wasOpened) {
-        mobileChatWindow.close();
-        chatWindow.open();
-      }
-    }
+    // Mobile mode always disables dragging. The desktop preference is retained in
+    // desktopFabMovablePreference (setFabMovable does not overwrite it while in mobile mode) and
+    // restored when leaving mobile, so isFabMovable() honestly reports false here.
+    setFabMovable(mobile ? false : this.desktopFabMovablePreference);
+    // The surface left would otherwise stay open with no content; the open state moves along
+    placeContainer(wasOpened);
     // Return the FAB to its configured corner; its dragged position is not meaningful across modes.
     resetFabPosition();
     fireEvent(new ModeChangedEvent(this, fromClient, this.mode));

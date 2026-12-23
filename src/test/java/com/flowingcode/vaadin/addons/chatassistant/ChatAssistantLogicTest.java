@@ -788,4 +788,83 @@ public class ChatAssistantLogicTest {
     assertEquals(8, edges.size());
     assertTrue(edges.contains("top-left"));
   }
+
+  // maximized ----------------------------------------------------------------
+
+  // A dialog opens in a UI
+  private ChatAssistant<Message> attachedChatAssistant() {
+    final UI ui = new UI();
+    UI.setCurrent(ui);
+    final ChatAssistant<Message> chat = newChatAssistant();
+    ui.add(chat);
+    return chat;
+  }
+
+  private Dialog dialogOf(ChatAssistant<Message> chat) {
+    return (Dialog) chat.getChildren().filter(Dialog.class::isInstance).findFirst().orElseThrow();
+  }
+
+  @Test
+  public void maximizing_movesTheOpenConversationToTheDialogAndBack() {
+    final ChatAssistant<Message> chat = attachedChatAssistant();
+    final List<Boolean> changes = new ArrayList<>();
+    chat.addMaximizedChangedListener(ev -> changes.add(ev.isMaximized()));
+    chat.open();
+
+    chat.setMaximized(true);
+
+    assertTrue(chat.isMaximized());
+    assertTrue(chat.isOpened());
+    assertEquals(dialogOf(chat), chat.container.getParent().orElse(null));
+    assertTrue(dialogOf(chat).isOpened());
+    assertFalse(chat.chatWindow.isOpened());
+    assertFalse(chat.isMobileMode());
+    assertFalse(chat.container.isPadding());
+
+    chat.setMaximized(false);
+    assertTrue(chat.container.isPadding());
+
+    assertEquals(chat.overlay, chat.container.getParent().orElse(null));
+    assertTrue(chat.chatWindow.isOpened());
+    assertFalse(dialogOf(chat).isOpened());
+    assertEquals(List.of(true, false), changes);
+  }
+
+  @Test
+  public void maximizing_aClosedWindowDoesNotOpenIt() {
+    final ChatAssistant<Message> chat = attachedChatAssistant();
+    chat.setMaximized(true);
+
+    assertFalse(chat.isOpened());
+    chat.open();
+    assertTrue(dialogOf(chat).isOpened());
+  }
+
+  /** The window opens at its normal size again after it was closed maximized */
+  @Test
+  public void closing_restoresTheNormalSize() {
+    final ChatAssistant<Message> chat = attachedChatAssistant();
+    chat.open();
+    chat.setMaximized(true);
+
+    chat.close();
+
+    assertFalse(chat.isMaximized());
+    assertFalse(chat.isOpened());
+    assertEquals(chat.overlay, chat.container.getParent().orElse(null));
+  }
+
+  /** Leaving mobile mode keeps a maximized window over the whole page */
+  @Test
+  public void maximized_survivesTheMobileMode() {
+    final ChatAssistant<Message> chat = attachedChatAssistant();
+    chat.open();
+    chat.setMaximized(true);
+    chat.setMode(ChatAssistantMode.MOBILE);
+    chat.setMode(ChatAssistantMode.DESKTOP);
+
+    assertTrue(chat.isMaximized());
+    assertEquals(dialogOf(chat), chat.container.getParent().orElse(null));
+    assertTrue(dialogOf(chat).isOpened());
+  }
 }
