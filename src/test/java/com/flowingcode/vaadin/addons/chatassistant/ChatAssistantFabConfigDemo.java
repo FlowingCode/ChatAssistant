@@ -23,6 +23,8 @@ import com.flowingcode.vaadin.addons.chatassistant.model.FabAction;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
+import com.flowingcode.vaadin.addons.chatassistant.model.ResizeIndicatorStyle;
+import com.flowingcode.vaadin.addons.chatassistant.model.WindowVariant;
 import com.flowingcode.vaadin.addons.demo.DemoSource;
 import com.flowingcode.vaadin.addons.demo.SourcePosition;
 import com.vaadin.flow.component.avatar.Avatar;
@@ -120,6 +122,25 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
                   "Resize hints visible: " + chatAssistant.isResizeIndicatorsVisible());
             });
 
+    Button grip =
+        new Button(
+            "Toggle grip hints",
+            ev -> {
+              chatAssistant.setResizeIndicatorStyle(
+                  chatAssistant.getResizeIndicatorStyle() == ResizeIndicatorStyle.GRIP
+                      ? ResizeIndicatorStyle.ARROW
+                      : ResizeIndicatorStyle.GRIP);
+              Notification.show("Resize hints: " + chatAssistant.getResizeIndicatorStyle());
+            });
+    Button hover =
+        new Button(
+            "Toggle hints on hover",
+            ev -> {
+              chatAssistant.setResizeIndicatorsOnHover(!chatAssistant.isResizeIndicatorsOnHover());
+              Notification.show(
+                  "Resize hints only on hover: " + chatAssistant.isResizeIndicatorsOnHover());
+            });
+
     // A short message next to the FAB, which goes away after a while, when the user dismisses it
     // or when the chat window opens. Close the window first: no message is shown while it is open.
     Button greet =
@@ -183,11 +204,38 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
     Button noActions =
         new Button("Open directly", ev -> chatAssistant.setFabActions(List.of()));
 
-    // The window can show something else than the conversation, such as a home page
-    Div home = new Div();
-    home.getStyle().set("padding", "var(--lumo-space-l)");
-    home.add(new H3("Hi there"), new Paragraph("How can we help you today?"),
-        new Button("Start a conversation", ev -> chatAssistant.setWindowContent(null)));
+    // The window can show something else than the conversation, such as a home page; without the
+    // window's padding, its banner reaches the edges
+    Div banner = new Div(new H3("Hi there"), new Paragraph("How can we help you today?"));
+    banner
+        .getStyle()
+        .set("padding", "var(--lumo-space-l)")
+        .set("background", "var(--lumo-primary-color)")
+        .set("color", "var(--lumo-primary-contrast-color)");
+    Div home = new Div(banner);
+    Button startChat =
+        new Button("Start a conversation", ev -> chatAssistant.setWindowContent(null));
+    startChat.getStyle().set("margin", "var(--lumo-space-l)");
+    home.add(startChat);
+    Button noPadding =
+        new Button(
+            "Toggle window padding",
+            ev -> {
+              if (chatAssistant.hasWindowThemeVariant(WindowVariant.NO_PADDING)) {
+                chatAssistant.removeWindowThemeVariants(WindowVariant.NO_PADDING);
+              } else {
+                chatAssistant.addWindowThemeVariants(WindowVariant.NO_PADDING);
+              }
+            });
+    // Or something else in place of the messages only, between the header and the footer
+    Div details = new Div(new Paragraph("Details of what the conversation is about."));
+    details.getStyle().set("padding", "var(--lumo-space-m)");
+    Button showDetails =
+        new Button(
+            "Toggle body",
+            ev ->
+                chatAssistant.setBodyComponent(
+                    chatAssistant.getBodyComponent().isPresent() ? null : details));
     Button showHome =
         new Button(
             "Show a home page",
@@ -211,10 +259,10 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
     add(
         section("Size variants", small, large, defaultSize),
         section("Color variants", success, error, contrast, clearColors),
-        section("Behavior", movable, resizable, indicators),
+        section("Behavior", movable, resizable, indicators, grip, hover),
         section("Message", greet, reply),
         section("Actions", actions, noActions),
-        section("Window content", showHome, showChat),
+        section("Window content", showHome, showChat, noPadding, showDetails),
         chatAssistant);
   }
 

@@ -173,6 +173,24 @@ storage, for as long as the user comes back within the given time:
 chatAssistant.setWindowSizeMemory(Duration.ofDays(30));
 ```
 
+### Styling the window
+
+The window's resize handles are thin strips along its edges that take the pointer only while they
+can resize the window, so what the window shows can reach its edges. Without the window's padding,
+a component in it lays out its own spacing:
+
+```java
+chatAssistant.addWindowThemeVariants(WindowVariant.NO_PADDING);
+chatAssistant.setResizeIndicatorsVisible(true);
+chatAssistant.setResizeIndicatorStyle(ResizeIndicatorStyle.GRIP); // or ARROW, the default
+chatAssistant.setResizeIndicatorsOnHover(true);                   // only while pointed at
+```
+
+The handles and the indicators can be restyled with the custom properties
+`--fc-chat-assistant-resize-edge-size`, `--fc-chat-assistant-resize-corner-size`,
+`--fc-chat-assistant-resize-indicator-color`, `--fc-chat-assistant-resize-indicator-size` and
+`--fc-chat-assistant-resize-indicator-thickness`.
+
 ### Showing something else in the window
 
 The window can show another component in place of the conversation, such as a home page with the
@@ -182,6 +200,13 @@ the conversation keeps its state while hidden:
 ```java
 chatAssistant.setWindowContent(home); // show the home page
 chatAssistant.setWindowContent(null); // show the conversation again
+```
+
+To keep the header and the footer, show the component in place of the messages only:
+
+```java
+chatAssistant.setBodyComponent(details); // between the header and the footer
+chatAssistant.setBodyComponent(null);    // the messages again
 ```
 
 ### Responsive / mobile mode

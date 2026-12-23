@@ -25,6 +25,8 @@ import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabPosition;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
+import com.flowingcode.vaadin.addons.chatassistant.model.ResizeIndicatorStyle;
+import com.flowingcode.vaadin.addons.chatassistant.model.WindowVariant;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Component;
@@ -69,13 +71,17 @@ import java.io.Serializable;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -111,6 +117,13 @@ public class ChatAssistant<T extends Message> extends Div {
   // classes stay the caller's; null shows the conversation
   private Component windowContent;
   private final Div windowContentWrapper = new Div();
+  // Shown in place of the messages, between the header and the footer, inside a wrapper of its own;
+  // null shows the messages
+  private Component bodyComponent;
+  private final Div bodyWrapper = new Div();
+  private final Set<WindowVariant> windowVariants = EnumSet.noneOf(WindowVariant.class);
+  private ResizeIndicatorStyle resizeIndicatorStyle = ResizeIndicatorStyle.ARROW;
+  private boolean resizeIndicatorsOnHover;
 
   /** The resize handle directions, in creation order. */
   private static final List<String> RESIZER_DIRECTIONS =
@@ -123,7 +136,15 @@ public class ChatAssistant<T extends Message> extends Div {
   protected static final int DEFAULT_FAB_SIZE = 60;
   protected static final int DEFAULT_FAB_ICON_SIZE = 40;
   protected static final int DEFAULT_FAB_MARGIN = 25;
+  /**
+   * @deprecated the resize handles are sized with CSS now, by the custom properties {@code
+   *     --fc-chat-assistant-resize-edge-size} and {@code --fc-chat-assistant-resize-corner-size}
+   */
+  @Deprecated(since = "5.3.0", forRemoval = true)
   protected static final int DEFAULT_RESIZER_SIZE = 25;
+
+  /** @deprecated a handle keeps its size while dragged, as it captures the pointer */
+  @Deprecated(since = "5.3.0", forRemoval = true)
   protected static final int DEFAULT_MAX_RESIZER_SIZE = 200;
   protected static final int DEFAULT_DRAG_SENSITIVITY = 25;
 
@@ -152,6 +173,9 @@ public class ChatAssistant<T extends Message> extends Div {
   private static final String DEFAULT_FAB_MESSAGE_CLOSE_LABEL = "Close";
   private static final String DEFAULT_MESSAGE_INPUT_CLASS = "fc-chat-assistant-message-input";
   private static final String RESIZE_INDICATOR_VISIBLE_CLASS = "fc-chat-assistant-resize-indicator-visible";
+  private static final String WINDOW_CLASS = "fc-chat-assistant-window";
+  private static final String BODY_CLASS = "fc-chat-assistant-body";
+  private static final String NO_PADDING_THEME = "no-padding";
   // Theme-agnostic token fallback chains (Lumo token, then Aura token, then a literal) so the badge
   // renders correctly under both the Lumo and Aura themes of Vaadin 25.
   private static final String DEFAULT_UNREAD_BADGE_BACKGROUND ="var(--lumo-warning-color, var(--aura-accent-color, #e07a00))";
@@ -404,6 +428,7 @@ public class ChatAssistant<T extends Message> extends Div {
         .setMinHeight("0")
         .set(CSS_MIN_WIDTH, DEFAULT_CONTENT_MIN_WIDTH + "px")
         .set(CSS_MIN_HEIGHT, DEFAULT_CONTENT_MIN_HEIGHT + "px");
+    overlay.addClassName(WINDOW_CLASS);
 
     mobileChatWindow.setSizeFull();
     mobileChatWindow.setModal(false);
@@ -1023,11 +1048,11 @@ public class ChatAssistant<T extends Message> extends Div {
 
   /** Applies common styles to the resizer elements based on the specified direction. */
   private void applyGenericResizerStyle(Div resizer, String direction) {
-    resizer
-        .getStyle()
-        .setPosition(Style.Position.ABSOLUTE)
-        .setDisplay(Style.Display.INLINE_BLOCK)
-        .setZIndex(1001);
+    // Sized and placed by fc-chat-assistant-style.css
+    resizer.addClassName(DEFAULT_RESIZE_CLASS + "-handle");
+    if (direction.contains("-")) {
+      resizer.addClassName(DEFAULT_RESIZE_CLASS + "-corner");
+    }
     setResizerClass(resizer, direction, DEFAULT_WINDOW_RESIZABLE);
     // A subtle arrowhead pointing in this resizer's drag direction. Hidden until the feature is
     // enabled (setResizeIndicatorsVisible) and only shown while the resizer is actually draggable
@@ -1038,25 +1063,12 @@ public class ChatAssistant<T extends Message> extends Div {
     resizer.add(arrow);
   }
 
-  /** Positions and sizes a resize handle against the edge(s) named by its direction. */
+  /** Names the edge(s) of a resize handle, which fc-chat-assistant-style.css places it against. */
   private void applyResizerEdgeStyle(Div resizer, String direction) {
-    String edge = DEFAULT_RESIZER_SIZE + "px";
-    switch (direction) {
-      case "top" -> resizer.getStyle().setTop("0").setLeft("0").setHeight(edge).setWidth("100%");
-      case "bottom" ->
-          resizer.getStyle().setBottom("0").setLeft("0").setHeight(edge).setWidth("100%");
-      case "right" ->
-          resizer.getStyle().setTop("0").setRight("0").setHeight("100%").setWidth(edge);
-      case "left" -> resizer.getStyle().setTop("0").setLeft("0").setHeight("100%").setWidth(edge);
-      case "top-right" ->
-          resizer.getStyle().setTop("0").setRight("0").setHeight(edge).setWidth(edge);
-      case "bottom-right" ->
-          resizer.getStyle().setBottom("0").setRight("0").setHeight(edge).setWidth(edge);
-      case "top-left" -> resizer.getStyle().setTop("0").setLeft("0").setHeight(edge).setWidth(edge);
-      case "bottom-left" ->
-          resizer.getStyle().setBottom("0").setLeft("0").setHeight(edge).setWidth(edge);
-      default -> throw new IllegalArgumentException("Unknown resizer direction: " + direction);
+    if (!RESIZER_DIRECTIONS.contains(direction)) {
+      throw new IllegalArgumentException("Unknown resizer direction: " + direction);
     }
+    resizer.getElement().setAttribute("edge", direction);
   }
 
   private void setResizerClass(Div resizer, String direction, boolean resizable) {
@@ -1342,6 +1354,95 @@ public class ChatAssistant<T extends Message> extends Div {
   public void setResizeIndicatorsVisible(boolean visible) {
     this.resizeIndicatorsVisible = visible;
     overlay.getElement().getClassList().set(RESIZE_INDICATOR_VISIBLE_CLASS, visible);
+  }
+
+  /**
+   * Sets how the resize handles are shown while their indicators are visible: as arrowheads, the
+   * default, or as grips. Either can be restyled with the custom properties {@code
+   * --fc-chat-assistant-resize-indicator-color}, {@code -size} and {@code -thickness}.
+   *
+   * @since 5.3.0
+   * @param style how the handles are shown, not {@code null}
+   * @see #setResizeIndicatorsVisible(boolean)
+   */
+  public void setResizeIndicatorStyle(ResizeIndicatorStyle style) {
+    this.resizeIndicatorStyle = Objects.requireNonNull(style, "Style cannot be null");
+    overlay.getElement().setAttribute("resize-indicator", style.name().toLowerCase(Locale.ROOT));
+  }
+
+  /**
+   * Returns how the resize handles are shown while their indicators are visible.
+   *
+   * @since 5.3.0
+   */
+  public ResizeIndicatorStyle getResizeIndicatorStyle() {
+    return resizeIndicatorStyle;
+  }
+
+  /**
+   * Sets whether the resize indicators show only while the pointer is over the window, rather than
+   * always. Off by default.
+   *
+   * @since 5.3.0
+   * @param onHover whether the indicators show only while the pointer is over the window
+   * @see #setResizeIndicatorsVisible(boolean)
+   */
+  public void setResizeIndicatorsOnHover(boolean onHover) {
+    this.resizeIndicatorsOnHover = onHover;
+    overlay.getElement().setAttribute("resize-indicator-on-hover", onHover);
+  }
+
+  /**
+   * Returns whether the resize indicators show only while the pointer is over the window.
+   *
+   * @since 5.3.0
+   */
+  public boolean isResizeIndicatorsOnHover() {
+    return resizeIndicatorsOnHover;
+  }
+
+  /**
+   * Adds theme variants to the chat window.
+   *
+   * @since 5.3.0
+   * @param variants the variants to add
+   */
+  public void addWindowThemeVariants(WindowVariant... variants) {
+    windowVariants.addAll(Arrays.asList(variants));
+    applyWindowVariants();
+  }
+
+  /**
+   * Removes theme variants from the chat window.
+   *
+   * @since 5.3.0
+   * @param variants the variants to remove
+   */
+  public void removeWindowThemeVariants(WindowVariant... variants) {
+    Arrays.asList(variants).forEach(windowVariants::remove);
+    applyWindowVariants();
+  }
+
+  /**
+   * Returns whether the chat window has the given theme variant.
+   *
+   * @since 5.3.0
+   */
+  public boolean hasWindowThemeVariant(WindowVariant variant) {
+    return windowVariants.contains(variant);
+  }
+
+  private void applyWindowVariants() {
+    final boolean noPadding = windowVariants.contains(WindowVariant.NO_PADDING);
+    chatWindow.getElement().getThemeList().set(NO_PADDING_THEME, noPadding);
+    mobileChatWindow.getElement().getThemeList().set(NO_PADDING_THEME, noPadding);
+    updateContainerPadding();
+  }
+
+  // The conversation is padded on desktop unless the window takes no padding
+  private void updateContainerPadding() {
+    container.setPadding(
+        mode != ChatAssistantMode.MOBILE && !windowVariants.contains(WindowVariant.NO_PADDING));
   }
 
   /**
@@ -1769,7 +1870,7 @@ public class ChatAssistant<T extends Message> extends Div {
     this.content.getStyle().set("flex", "1").setMinHeight("0");
     this.container.add(this.headerComponent, this.content, this.footerContainer);
     this.container.addClassName(CONTAINER_CLASS);
-    this.container.setPadding(true);
+    updateContainerPadding();
     this.container.setMargin(false);
     this.container.setSpacing(false);
     this.container.setSizeFull();
@@ -1998,6 +2099,48 @@ public class ChatAssistant<T extends Message> extends Div {
   }
 
   /**
+   * Shows a component in place of the messages, between the header and the footer, such as the
+   * details of what the conversation is about; {@code null} shows the messages again. The messages
+   * keep their state while hidden. The component goes in a wrapper that fills the room between the
+   * header and the footer and scrolls what does not fit.
+   *
+   * @param component the component to show, or {@code null} for the messages
+   * @throws IllegalArgumentException if the component is the header or the footer
+   * @since 5.3.0
+   */
+  public void setBodyComponent(Component component) {
+    if (component == bodyComponent) {
+      return;
+    }
+    if (component != null && (component == headerComponent || component == footerContainer)) {
+      throw new IllegalArgumentException("The header or the footer cannot be the body");
+    }
+    bodyWrapper.removeAll();
+    if (component == null) {
+      container.replace(bodyWrapper, content);
+    } else {
+      bodyWrapper.add(component);
+      if (bodyComponent == null) {
+        bodyWrapper.addClassName(BODY_CLASS);
+        container.replace(content, bodyWrapper);
+        // Replacing copies the flex-grow of the messages, which grow through the flex shorthand
+        container.setFlexGrow(1, bodyWrapper);
+      }
+    }
+    bodyComponent = component;
+  }
+
+  /**
+   * Returns the component shown in place of the messages.
+   *
+   * @return the component, or empty while the window shows the messages
+   * @since 5.3.0
+   */
+  public Optional<Component> getBodyComponent() {
+    return Optional.ofNullable(bodyComponent);
+  }
+
+  /**
    * Scrolls to the given position. Scrolls so that the element is shown at the start of the visible
    * area whenever possible.
    *
@@ -2134,7 +2277,7 @@ public class ChatAssistant<T extends Message> extends Div {
     // Capture the open state before switching so it can be carried over to the other surface.
     boolean wasOpened = isOpened();
     this.mode = mode;
-    this.container.setPadding(!mobile);
+    updateContainerPadding();
     if (mobile) {
       if (overlay.getChildren().anyMatch(child -> child == container)) {
         overlay.remove(container);

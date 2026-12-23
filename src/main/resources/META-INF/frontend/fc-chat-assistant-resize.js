@@ -18,7 +18,10 @@
  * #L%
  */
 
-// Combined resize functionality for all directions.
+// Combined resize functionality for all directions. The handles are sized and placed by
+// fc-chat-assistant-style.css, and take the pointer only while they can resize the window; a drag
+// captures the pointer, so the handle keeps its size meanwhile. sizeRaw and maxSizeRaw are unused,
+// kept for callers of the earlier signature.
 // `container` is the chat overlay Div (it fills the popover content part, so its rendered size is the
 // current content size). Resizing writes the desired size onto the popover's public content-height/
 // content-width, which Vaadin clamps to the viewport, so the content can never overflow the popover.
@@ -34,9 +37,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
     // The resizable state is read live at event time, not captured at init, so setWindowResizable()
     // enables/disables resizing on an already-initialized handle.
     const isResizable = () => container.hasAttribute('resizable');
-
-    const size = parseFloat(sizeRaw);
-    const maxSize = parseFloat(maxSizeRaw);
 
     let minWidth = 0;
     let minHeight = 0;
@@ -71,14 +71,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
                 if (newHeight >= minHeight && newHeight <= maxHeight) {
                     setContentHeight(newHeight);
                 }
-            },
-            setupDrag: () => {
-                item.style.height = maxSize + 'px';
-                item.style.marginTop = -(maxSize / 2) + 'px';
-            },
-            cleanupDrag: () => {
-                item.style.height = size + 'px';
-                item.style.marginTop = '';
             }
         },
         'top-right': {
@@ -98,18 +90,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
                 if (newWidth >= minWidth && newWidth <= maxWidth) {
                     setContentWidth(newWidth);
                 }
-            },
-            setupDrag: () => {
-                item.style.height = maxSize + 'px';
-                item.style.width = maxSize + 'px';
-                item.style.marginTop = -(maxSize / 2) + 'px';
-                item.style.marginRight = -(maxSize / 2) + 'px';
-            },
-            cleanupDrag: () => {
-                item.style.height = size + 'px';
-                item.style.width = size + 'px';
-                item.style.marginTop = '';
-                item.style.marginRight = '';
             }
         },
         'right': {
@@ -120,14 +100,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
                 if (newWidth >= minWidth && newWidth <= maxWidth) {
                     setContentWidth(newWidth);
                 }
-            },
-            setupDrag: () => {
-                item.style.width = maxSize + 'px';
-                item.style.marginRight = -(maxSize / 2) + 'px';
-            },
-            cleanupDrag: () => {
-                item.style.width = size + 'px';
-                item.style.marginRight = '';
             }
         },
         'bottom-right': {
@@ -147,18 +119,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
                 if (newWidth >= minWidth && newWidth <= maxWidth) {
                     setContentWidth(newWidth);
                 }
-            },
-            setupDrag: () => {
-                item.style.height = maxSize + 'px';
-                item.style.width = maxSize + 'px';
-                item.style.marginBottom = -(maxSize / 2) + 'px';
-                item.style.marginRight = -(maxSize / 2) + 'px';
-            },
-            cleanupDrag: () => {
-                item.style.height = size + 'px';
-                item.style.width = size + 'px';
-                item.style.marginBottom = '';
-                item.style.marginRight = '';
             }
         },
         'bottom': {
@@ -169,14 +129,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
                 if (newHeight >= minHeight && newHeight <= maxHeight) {
                     setContentHeight(newHeight);
                 }
-            },
-            setupDrag: () => {
-                item.style.height = maxSize + 'px';
-                item.style.marginBottom = -(maxSize / 2) + 'px';
-            },
-            cleanupDrag: () => {
-                item.style.height = size + 'px';
-                item.style.marginBottom = '';
             }
         },
         'bottom-left': {
@@ -196,18 +148,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
                 if (newWidth >= minWidth && newWidth <= maxWidth) {
                     setContentWidth(newWidth);
                 }
-            },
-            setupDrag: () => {
-                item.style.height = maxSize + 'px';
-                item.style.width = maxSize + 'px';
-                item.style.marginBottom = -(maxSize / 2) + 'px';
-                item.style.marginLeft = -(maxSize / 2) + 'px';
-            },
-            cleanupDrag: () => {
-                item.style.height = size + 'px';
-                item.style.width = size + 'px';
-                item.style.marginBottom = '';
-                item.style.marginLeft = '';
             }
         },
         'left': {
@@ -218,14 +158,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
                 if (newWidth >= minWidth && newWidth <= maxWidth) {
                     setContentWidth(newWidth);
                 }
-            },
-            setupDrag: () => {
-                item.style.width = maxSize + 'px';
-                item.style.marginLeft = -(maxSize / 2) + 'px';
-            },
-            cleanupDrag: () => {
-                item.style.width = size + 'px';
-                item.style.marginLeft = '';
             }
         },
         'top-left': {
@@ -245,18 +177,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
                 if (newWidth >= minWidth && newWidth <= maxWidth) {
                     setContentWidth(newWidth);
                 }
-            },
-            setupDrag: () => {
-                item.style.height = maxSize + 'px';
-                item.style.width = maxSize + 'px';
-                item.style.marginTop = -(maxSize / 2) + 'px';
-                item.style.marginLeft = -(maxSize / 2) + 'px';
-            },
-            cleanupDrag: () => {
-                item.style.height = size + 'px';
-                item.style.width = size + 'px';
-                item.style.marginTop = '';
-                item.style.marginLeft = '';
             }
         }
     };
@@ -325,15 +245,22 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
         root['fc-chat-assistant-resize-' + direction + '-listener'] = null;
     });
 
-    item.addEventListener('pointerenter', (e) => {
-        // Refresh the overlay/content-part references in case the popover was closed and reopened since
-        // the last interaction (which rebuilds the overlay's shadow DOM).
+    // Refreshes the overlay/content-part references, which the popover rebuilds each time it opens,
+    // and whether the handle can be dragged. A handle that cannot takes no pointer, so the window
+    // calls this on every open (see fcChatAssistantRefreshResizers) rather than waiting for one.
+    item.__fcRefresh = () => {
         fetchOverlay();
         updateCanDrag();
-        if (isResizable() && config.shouldDrag()) {
-            item.classList.add('active');
-            // Resize bounds come from custom properties on the overlay Div (set from the Java
-            // setWindowMin*/Max* methods), so they don't affect the 100% Div's own layout.
+    };
+
+    // Whether the handle can resize the window now, reading the resize bounds if so. The bounds come
+    // from custom properties on the overlay Div (set from the Java setWindowMin*/Max* methods), so
+    // they don't affect the 100% Div's own layout.
+    function prepare() {
+        item.__fcRefresh();
+        const draggable = isResizable() && config.shouldDrag();
+        item.classList.toggle('active', draggable);
+        if (draggable) {
             const computedStyle = window.getComputedStyle(container);
             const bound = (prop, dflt) => {
                 const value = parseFloat(computedStyle.getPropertyValue(prop));
@@ -344,19 +271,17 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
             maxHeight = bound('--fc-max-height', Infinity);
             maxWidth = bound('--fc-max-width', Infinity);
         }
-        else {
-            item.classList.remove('active');
-        }
-    }, { signal: listening.signal });
+        return draggable;
+    }
+
+    item.addEventListener('pointerenter', () => prepare(), { signal: listening.signal });
 
     item.addEventListener('pointerdown', (e) => {
-        isDragging = isResizable() && config.shouldDrag();
+        isDragging = prepare();
         if (isDragging) {
             item.setPointerCapture(e.pointerId);
-            // The handle grows while dragging (setupDrag), which would push the arrowhead outside the
-            // overlay; hide it for the duration of the resize.
+            // The arrowhead would point the wrong way while the edge moves; hidden during the resize.
             item.classList.add('fc-chat-assistant-resize-resizing');
-            config.setupDrag();
         }
     }, { signal: listening.signal });
 
@@ -368,6 +293,7 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
     item.addEventListener('pointerup', (e) => stopDragging(e), { signal: listening.signal });
     item.addEventListener('pointerleave', (e) => stopDragging(e), { signal: listening.signal });
     item.addEventListener('pointercancel', (e) => stopDragging(e), { signal: listening.signal });
+    item.addEventListener('lostpointercapture', (e) => stopDragging(e), { signal: listening.signal });
 
     function stopDragging(e) {
         const wasDragging = isDragging;
@@ -375,7 +301,6 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
         item.classList.remove('active');
         item.classList.remove('fc-chat-assistant-resize-resizing');
         if (wasDragging) {
-            config.cleanupDrag();
             if (item.hasPointerCapture(e.pointerId)) {
                 item.releasePointerCapture(e.pointerId);
             }
@@ -468,7 +393,17 @@ window.fcChatAssistantApplyConstraints = (overlayDiv, popoverTag) => {
 window.fcChatAssistantRestoreWindowSize = (overlayDiv, popoverTag, root) => {
     fcChatAssistantRestoreRememberedSize(root, overlayDiv);
     window.fcChatAssistantApplyConstraints(overlayDiv, popoverTag);
+    fcChatAssistantRefreshResizers(overlayDiv);
 };
+
+// Tells every resize handle whether it can be dragged in the window just opened, once the popover
+// has placed it, as the side it opens on decides which edges move
+function fcChatAssistantRefreshResizers(overlayDiv) {
+    const refresh = () => overlayDiv.querySelectorAll(':scope > .fc-chat-assistant-resize-handle')
+        .forEach(handle => handle.__fcRefresh?.());
+    requestAnimationFrame(refresh);
+    setTimeout(refresh, 300);
+}
 
 // Sets a size the server asked for. The server sends it even when its own copy did not change,
 // because the user may have resized the window since.

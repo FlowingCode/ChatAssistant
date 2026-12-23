@@ -292,6 +292,47 @@ vaadin-dialog-overlay.fc-chat-assistant-dialog::part(content) {
     align-items: stretch;
 }
 
+/* The window: its resize handles go against its edges, above what it shows. A handle is thin and
+   takes the pointer only while it can resize the window, so the content can reach the edges. */
+.fc-chat-assistant-window {
+    position: relative;
+    isolation: isolate;
+}
+
+.fc-chat-assistant-window > .fc-chat-assistant-container {
+    position: relative;
+    z-index: 0;
+}
+
+.fc-chat-assistant-resize-handle {
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    --_edge: var(--fc-chat-assistant-resize-edge-size, 5px);
+    --_corner: var(--fc-chat-assistant-resize-corner-size, 14px);
+}
+
+.fc-chat-assistant-resize-corner {
+    z-index: 2;
+    width: var(--_corner);
+    height: var(--_corner);
+}
+
+.fc-chat-assistant-window[resizable] > .fc-chat-assistant-resize-can-drag {
+    pointer-events: auto;
+    touch-action: none;
+    user-select: none;
+}
+
+.fc-chat-assistant-resize-handle[edge='top']    { top: 0;    left: var(--_corner); right: var(--_corner); height: var(--_edge); }
+.fc-chat-assistant-resize-handle[edge='bottom'] { bottom: 0; left: var(--_corner); right: var(--_corner); height: var(--_edge); }
+.fc-chat-assistant-resize-handle[edge='left']   { left: 0;   top: var(--_corner); bottom: var(--_corner); width: var(--_edge); }
+.fc-chat-assistant-resize-handle[edge='right']  { right: 0;  top: var(--_corner); bottom: var(--_corner); width: var(--_edge); }
+.fc-chat-assistant-resize-handle[edge='top-left']     { top: 0;    left: 0; }
+.fc-chat-assistant-resize-handle[edge='top-right']    { top: 0;    right: 0; }
+.fc-chat-assistant-resize-handle[edge='bottom-left']  { bottom: 0; left: 0; }
+.fc-chat-assistant-resize-handle[edge='bottom-right'] { bottom: 0; right: 0; }
+
 /* Specific cursors for each corner */
 .fc-chat-assistant-resize-bottom-left.active { cursor: sw-resize; }
 .fc-chat-assistant-resize-bottom-right.active   { cursor: se-resize; }
@@ -315,7 +356,8 @@ vaadin-dialog-overlay.fc-chat-assistant-dialog::part(content) {
     /* filled triangle pointing right by default; rotated per direction below */
     border-top: 5px solid transparent;
     border-bottom: 5px solid transparent;
-    border-left: 7px solid var(--lumo-contrast-20pct, var(--vaadin-border-color, rgba(0, 0, 0, 0.2)));
+    border-left: 7px solid var(--fc-chat-assistant-resize-indicator-color,
+        var(--lumo-contrast-20pct, var(--vaadin-border-color, rgba(0, 0, 0, 0.2))));
 }
 
 /* Feature enabled (overlay class) AND this resizer is draggable now (can-drag on the resizer). */
@@ -332,6 +374,72 @@ vaadin-dialog-overlay.fc-chat-assistant-dialog::part(content) {
     .fc-chat-assistant-resize-resizing.fc-chat-assistant-resize-can-drag
     .fc-chat-assistant-resize-arrow {
     display: none;
+}
+
+/* Shown only while the pointer is over the window, if so asked (setResizeIndicatorsOnHover) */
+.fc-chat-assistant-resize-indicator-visible[resize-indicator-on-hover]:not(:hover)
+    .fc-chat-assistant-resize-can-drag
+    .fc-chat-assistant-resize-arrow {
+    display: none;
+}
+
+/* The grip style (setResizeIndicatorStyle): a short line centered on each edge, and a mark along
+   both edges of a corner */
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-arrow {
+    border: none;
+    border-radius: 999px;
+    transform: none;
+    background: var(--fc-chat-assistant-resize-indicator-color,
+        var(--lumo-contrast-30pct, var(--vaadin-border-color, rgba(0, 0, 0, 0.3))));
+    --_size: var(--fc-chat-assistant-resize-indicator-size, 28px);
+    --_thickness: var(--fc-chat-assistant-resize-indicator-thickness, 3px);
+}
+
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-arrow-top,
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-arrow-bottom {
+    width: var(--_size);
+    height: var(--_thickness);
+    left: calc(50% - var(--_size) / 2);
+}
+
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-arrow-left,
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-arrow-right {
+    width: var(--_thickness);
+    height: var(--_size);
+    top: calc(50% - var(--_size) / 2);
+}
+
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-arrow-top    { top: 1px; }
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-arrow-bottom { top: auto; bottom: 1px; }
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-arrow-left   { left: 1px; }
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-arrow-right  { left: auto; right: 1px; }
+
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-corner .fc-chat-assistant-resize-arrow {
+    background: none;
+    border-radius: 0;
+    width: calc(var(--_size) / 3);
+    height: calc(var(--_size) / 3);
+    border-color: var(--fc-chat-assistant-resize-indicator-color,
+        var(--lumo-contrast-30pct, var(--vaadin-border-color, rgba(0, 0, 0, 0.3))));
+    border-style: solid;
+    border-width: 0;
+}
+
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-corner .fc-chat-assistant-resize-arrow-top-left {
+    top: 2px; left: 2px; border-top-width: var(--_thickness); border-left-width: var(--_thickness);
+    border-top-left-radius: 6px;
+}
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-corner .fc-chat-assistant-resize-arrow-top-right {
+    top: 2px; right: 2px; border-top-width: var(--_thickness); border-right-width: var(--_thickness);
+    border-top-right-radius: 6px;
+}
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-corner .fc-chat-assistant-resize-arrow-bottom-left {
+    bottom: 2px; left: 2px; border-bottom-width: var(--_thickness); border-left-width: var(--_thickness);
+    border-bottom-left-radius: 6px;
+}
+.fc-chat-assistant-window[resize-indicator='grip'] .fc-chat-assistant-resize-corner .fc-chat-assistant-resize-arrow-bottom-right {
+    bottom: 2px; right: 2px; border-bottom-width: var(--_thickness); border-right-width: var(--_thickness);
+    border-bottom-right-radius: 6px;
 }
 
 /* Anchor each arrow inside its resizer and rotate it to point outward (base triangle points right). */
@@ -351,6 +459,14 @@ vaadin-dialog-overlay.fc-chat-assistant-dialog::part(content) {
 
 .fc-chat-assistant-container[window-content] > :not(.fc-chat-assistant-window-content) {
     display: none !important;
+}
+
+.fc-chat-assistant-body {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    display: flex;
+    flex-direction: column;
 }
 
 .fc-chat-assistant-window-content {

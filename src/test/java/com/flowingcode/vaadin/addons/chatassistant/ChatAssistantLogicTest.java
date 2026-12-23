@@ -27,19 +27,25 @@ import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import com.flowingcode.vaadin.addons.chatassistant.ChatAssistant.FabMessageClosedEvent;
+import com.flowingcode.vaadin.addons.chatassistant.model.ChatAssistantMode;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabAction;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
+import com.flowingcode.vaadin.addons.chatassistant.model.ResizeIndicatorStyle;
+import com.flowingcode.vaadin.addons.chatassistant.model.WindowVariant;
 import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ComponentUtil;
+import com.vaadin.flow.component.HasElement;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.ButtonVariant;
+import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.After;
 import org.junit.Test;
@@ -695,5 +701,91 @@ public class ChatAssistantLogicTest {
     assertThrows(IllegalArgumentException.class,
         () -> ca.setWindowContent(ca.getFooterComponent()));
     assertTrue(ca.getWindowContent().isEmpty());
+  }
+
+  // window styling -----------------------------------------------------------
+
+  @Test
+  public void noPadding_removesThePaddingOfBothSurfacesAndOfTheConversation() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.addWindowThemeVariants(WindowVariant.NO_PADDING);
+
+    assertTrue(chat.hasWindowThemeVariant(WindowVariant.NO_PADDING));
+    assertTrue(chat.chatWindow.getElement().getThemeList().contains("no-padding"));
+    assertTrue(chat.getChildren().filter(Dialog.class::isInstance).findFirst().orElseThrow()
+        .getElement().getThemeList().contains("no-padding"));
+    assertFalse(chat.container.isPadding());
+
+    chat.removeWindowThemeVariants(WindowVariant.NO_PADDING);
+    assertFalse(chat.chatWindow.getElement().getThemeList().contains("no-padding"));
+    assertTrue(chat.container.isPadding());
+  }
+
+  /** Coming back from mobile mode keeps the window without padding */
+  @Test
+  public void noPadding_survivesTheMobileMode() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.addWindowThemeVariants(WindowVariant.NO_PADDING);
+    chat.setMode(ChatAssistantMode.MOBILE);
+    chat.setMode(ChatAssistantMode.DESKTOP);
+
+    assertFalse(chat.container.isPadding());
+  }
+
+  @Test
+  public void bodyComponent_takesThePlaceOfTheMessagesUntilRemoved() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    final Component messages = chat.container.getChildren().toList().get(1);
+    final Div details = new Div();
+
+    chat.setBodyComponent(details);
+
+    assertEquals(Optional.of(details), chat.getBodyComponent());
+    assertFalse(messages.getParent().isPresent());
+    assertEquals(chat.container, details.getParent().flatMap(Component::getParent).orElse(null));
+    final List<Component> children = chat.container.getChildren().toList();
+    assertEquals(chat.getHeaderComponent(), children.get(0));
+    assertEquals(chat.getFooterComponent(), children.get(2));
+    assertEquals(1, chat.container.getFlexGrow((HasElement) details.getParent().get()), 0);
+
+    chat.setBodyComponent(null);
+
+    assertTrue(chat.getBodyComponent().isEmpty());
+    assertEquals(messages, chat.container.getChildren().toList().get(1));
+  }
+
+  @Test
+  public void bodyComponent_cannotBeTheHeaderOrTheFooter() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    assertThrows(IllegalArgumentException.class,
+        () -> chat.setBodyComponent(chat.getHeaderComponent()));
+    assertThrows(IllegalArgumentException.class,
+        () -> chat.setBodyComponent(chat.getFooterComponent()));
+  }
+
+  @Test
+  public void resizeIndicators_takeAStyleAndCanShowOnlyOnHover() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    assertEquals(ResizeIndicatorStyle.ARROW, chat.getResizeIndicatorStyle());
+
+    chat.setResizeIndicatorStyle(ResizeIndicatorStyle.GRIP);
+    chat.setResizeIndicatorsOnHover(true);
+
+    assertEquals("grip", chat.overlay.getElement().getAttribute("resize-indicator"));
+    assertTrue(chat.overlay.getElement().hasAttribute("resize-indicator-on-hover"));
+    assertTrue(chat.isResizeIndicatorsOnHover());
+  }
+
+  /** The handles are sized and placed by the stylesheet, against their edge */
+  @Test
+  public void resizeHandles_nameTheirEdge() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    final List<String> edges = chat.overlay.getChildren()
+        .filter(child -> child.getElement().getClassList().contains("fc-chat-assistant-resize-handle"))
+        .map(child -> child.getElement().getAttribute("edge"))
+        .toList();
+
+    assertEquals(8, edges.size());
+    assertTrue(edges.contains("top-left"));
   }
 }
