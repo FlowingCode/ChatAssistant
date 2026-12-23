@@ -1402,6 +1402,13 @@ public class ChatAssistant<T extends Message> extends Div {
 
   // Puts the conversation in the surface the window uses now, open if the window was
   private void placeContainer(boolean wasOpened) {
+    final boolean moves = usesDialog()
+        ? overlay.getChildren().anyMatch(child -> child == container)
+        : mobileChatWindow.getChildren().anyMatch(child -> child == container);
+    if (moves) {
+      // Moving the messages resets their scroll, which the list does not notice
+      content.getElement().executeJs("window.fcChatAssistantRestoreScroll(this)");
+    }
     if (usesDialog()) {
       if (overlay.getChildren().anyMatch(child -> child == container)) {
         overlay.remove(container);
@@ -1976,6 +1983,8 @@ public class ChatAssistant<T extends Message> extends Div {
               return component;
             }));
     this.content.setItems(this.messages);
+    // Remembers where the messages are scrolled to, for when the window moves them elsewhere
+    this.content.getElement().executeJs("window.fcChatAssistantTrackScroll(this)");
     // Allow the content to shrink below its intrinsic size so the popover clamp produces an internal
     // scroll instead of overflowing (the standard flexbox min-content fix).
     this.content.getStyle().set("flex", "1").setMinHeight("0");

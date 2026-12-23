@@ -741,3 +741,31 @@ window.fcChatAssistantScreenSizeOffAll = (root) => {
     }
     root.__fcScreenSizeListeners = {};
 };
+
+// Remembers where the message list is scrolled to while it is shown
+window.fcChatAssistantTrackScroll = (list) => {
+    if (list.__fcScrollTracked) {
+        return;
+    }
+    list.__fcScrollTracked = true;
+    list.addEventListener('scroll', () => {
+        if (list.isConnected && list.clientHeight > 0) {
+            list.__fcScrollTop = list.scrollTop;
+        }
+    }, { passive: true });
+};
+
+// Scrolls the message list back to where it was once it is shown in the surface it moved to, which
+// may take a few frames to open, and has the list render the messages there
+window.fcChatAssistantRestoreScroll = (list, attempts = 0) => {
+    requestAnimationFrame(() => {
+        if (list.clientHeight === 0 && attempts < 30) {
+            window.fcChatAssistantRestoreScroll(list, attempts + 1);
+            return;
+        }
+        if (list.__fcScrollTop !== undefined) {
+            list.scrollTop = list.__fcScrollTop;
+        }
+        list.requestContentUpdate?.();
+    });
+};
