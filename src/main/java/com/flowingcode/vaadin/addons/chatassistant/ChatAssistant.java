@@ -638,6 +638,7 @@ public class ChatAssistant<T extends Message> extends Div {
     ComponentUtil.setData(ui, UI_INSTANCE_KEY, this);
     // Not set up with the FAB, which the browser may not have
     getElement().executeJs("window.fcChatAssistantShortcut(this);");
+    getElement().executeJs("window.fcChatAssistantTitleCount(this);");
     addComponentRefreshedListener(
         "fc-chat-assistant-drag-listener",
         "window.fcChatAssistantMovement($0, $1, $2, $3, $4, $5);",

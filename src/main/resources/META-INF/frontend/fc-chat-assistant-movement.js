@@ -251,18 +251,25 @@ window.fcChatAssistantShortcut = (root) => {
     (root.__fcCleanups = root.__fcCleanups || []).push(off);
 };
 
-// Puts the unread count in front of the page's title while the host asks for it and is visible.
-// Returns what stops it.
-function fcChatAssistantTitleCount(root) {
+// Puts the unread count in front of the page's title while the host asks for it and is visible. Set
+// up by the assistant when it attaches, again after each reattach, and stopped when it leaves the
+// page.
+window.fcChatAssistantTitleCount = (root) => {
+    root.__fcTitleCountOff?.();
     const titles = fcChatAssistantTitles();
     titles.add(root);
     const rootObserver = new MutationObserver(titles.update);
     rootObserver.observe(root, { attributes: true, attributeFilter: ['unread', 'unread-in-title', 'hidden'] });
-    return () => {
+    const off = () => {
         rootObserver.disconnect();
         titles.remove(root);
+        if (root.__fcTitleCountOff === off) {
+            root.__fcTitleCountOff = null;
+        }
     };
-}
+    root.__fcTitleCountOff = off;
+    (root.__fcCleanups = root.__fcCleanups || []).push(off);
+};
 
 // The one keeper of the page's title for every assistant in the document, which shows the sum of
 // their counts, so that their counts do not pile up in front of each other.
@@ -372,10 +379,8 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     const visibilityObserver = new MutationObserver(
         () => window.fcChatAssistantPortalFab(item, fab.hasAttribute('anchored')));
     visibilityObserver.observe(root, { attributes: true, attributeFilter: ['hidden'] });
-    const stopTitleCount = fcChatAssistantTitleCount(root);
 
     (root.__fcCleanups = root.__fcCleanups || []).push(() => {
-        stopTitleCount();
         window.removeEventListener("resize", resizeHandler);
         root.__fcFab = null;
         window.removeEventListener("pagehide", pageHideHandler);
