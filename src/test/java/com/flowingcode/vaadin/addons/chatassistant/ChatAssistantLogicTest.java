@@ -240,6 +240,32 @@ public class ChatAssistantLogicTest {
   }
 
   @Test
+  public void openShortcut_namesPunctuationAsAssistiveTechnologyReadsIt() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.setOpenShortcut(Key.SLASH, KeyModifier.CONTROL);
+    assertEquals("Control+/", chat.fab.getElement().getAttribute("aria-keyshortcuts"));
+    chat.setOpenShortcut(Key.of("+"), KeyModifier.META);
+    assertEquals("Meta+Plus", chat.fab.getElement().getAttribute("aria-keyshortcuts"));
+  }
+
+  /** A key alone or with Shift types text, so it would take the characters people type */
+  @Test
+  public void openShortcut_needsControlAltOrMeta() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    assertThrows(IllegalArgumentException.class, () -> chat.setOpenShortcut(Key.KEY_K));
+    assertThrows(
+        IllegalArgumentException.class, () -> chat.setOpenShortcut(Key.KEY_K, KeyModifier.SHIFT));
+    assertFalse(chat.fab.getElement().hasAttribute("open-shortcut"));
+  }
+
+  @Test
+  public void openShortcut_rejectsAModifierAsItsKey() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    assertThrows(
+        IllegalArgumentException.class, () -> chat.setOpenShortcut(Key.SHIFT, KeyModifier.ALT));
+  }
+
+  @Test
   public void openShortcut_rejectsOtherModifiers() {
     final ChatAssistant<Message> chat = newChatAssistant();
     assertThrows(

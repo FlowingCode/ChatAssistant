@@ -207,9 +207,11 @@ function fcChatAssistantPositionMemory(root, fab) {
 }
 
 // Whether a key press is the FAB's open shortcut: its key, by place or by value, with exactly its
-// modifiers
+// modifiers. AltGr, which some systems report as Control and Alt, types characters instead, as does
+// an input method composing text.
 function fcChatAssistantIsOpenShortcut(fab, e) {
-    if (e.repeat || e.defaultPrevented || !fab.hasAttribute('open-shortcut')) {
+    if (e.repeat || e.defaultPrevented || e.isComposing || e.getModifierState?.('AltGraph')
+            || !fab.hasAttribute('open-shortcut')) {
         return false;
     }
     let shortcut;

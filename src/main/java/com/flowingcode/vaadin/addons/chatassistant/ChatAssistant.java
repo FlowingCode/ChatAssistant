@@ -174,6 +174,22 @@ public class ChatAssistant<T extends Message> extends Div {
   private static final int DEFAULT_FAB_SMALL_SIZE = 50;
   private static final int DEFAULT_FAB_LARGE_SIZE = 72;
   private static final int DEFAULT_MOBILE_BREAKPOINT = 768;
+  // Keys whose code aria-keyshortcuts does not take, by the name it does
+  private static final Map<String, String> PUNCTUATION_KEYS =
+      Map.ofEntries(
+          Map.entry(" ", "Space"),
+          Map.entry("+", "Plus"),
+          Map.entry("Slash", "/"),
+          Map.entry("Backslash", "\\"),
+          Map.entry("Comma", ","),
+          Map.entry("Period", "."),
+          Map.entry("Minus", "-"),
+          Map.entry("Equal", "="),
+          Map.entry("Semicolon", ";"),
+          Map.entry("Quote", "'"),
+          Map.entry("Backquote", "`"),
+          Map.entry("BracketLeft", "["),
+          Map.entry("BracketRight", "]"));
   // The modifiers an open shortcut can hold, in the order assistive technology is told them
   private static final List<KeyModifier> SHORTCUT_MODIFIERS =
       List.of(KeyModifier.CONTROL, KeyModifier.ALT, KeyModifier.SHIFT, KeyModifier.META);
@@ -1915,15 +1931,18 @@ public class ChatAssistant<T extends Message> extends Div {
    * and does nothing while the assistant is hidden. The FAB tells assistive technology about it.
    *
    * <p>There is no shortcut by default. Choose a combination that neither the browser nor the page
-   * uses; a letter with {@link KeyModifier#ALT} and {@link KeyModifier#SHIFT} is usually free. A
-   * letter is matched by its place on the keyboard, so the combination also works where the
-   * modifiers change the character a key types.
+   * uses; a letter with {@link KeyModifier#ALT} and {@link KeyModifier#SHIFT} is usually free. The
+   * combination needs {@link KeyModifier#CONTROL}, {@link KeyModifier#ALT} or {@link
+   * KeyModifier#META}, as a key alone or with Shift types text. A letter is matched by its place on
+   * the keyboard, so the combination also works where the modifiers change the character a key
+   * types; a key pressed with AltGr or while an input method composes text does not match.
    *
    * @since 5.3.0
-   * @param key the key of the combination, or {@code null} for no shortcut
+   * @param key the key of the combination, not a modifier, or {@code null} for no shortcut
    * @param modifiers the modifiers of the combination: {@link KeyModifier#ALT}, {@link
    *     KeyModifier#CONTROL}, {@link KeyModifier#SHIFT} or {@link KeyModifier#META}
-   * @throws IllegalArgumentException if a modifier is not one of those
+   * @throws IllegalArgumentException if the key is a modifier, a modifier is not one of those, or
+   *     none of Control, Alt and Meta is given
    */
   public void setOpenShortcut(final Key key, final KeyModifier... modifiers) {
     final Element element = fab.getElement();
@@ -1940,6 +1959,15 @@ public class ChatAssistant<T extends Message> extends Div {
             modifier -> {
               throw new IllegalArgumentException("Unsupported modifier: " + modifier);
             });
+    if (!given.contains(KeyModifier.CONTROL)
+        && !given.contains(KeyModifier.ALT)
+        && !given.contains(KeyModifier.META)) {
+      throw new IllegalArgumentException("The shortcut needs Control, Alt or Meta");
+    }
+    if (Arrays.stream(KeyModifier.values())
+        .anyMatch(modifier -> modifier.getKeys().stream().anyMatch(key.getKeys()::contains))) {
+      throw new IllegalArgumentException("The key of the shortcut cannot be a modifier: " + key);
+    }
     final List<String> names =
         SHORTCUT_MODIFIERS.stream()
             .filter(given::contains)
@@ -1953,7 +1981,8 @@ public class ChatAssistant<T extends Message> extends Div {
     element.setAttribute("aria-keyshortcuts", String.join("+", combination));
   }
 
-  // A key as aria-keyshortcuts names it, which is the character for a letter or a digit
+  // A key as aria-keyshortcuts names it: by the character it types, or its name where the
+  // character would be read as part of the syntax
   private static String describeKey(final String key) {
     if (key.matches("Key[A-Z]")) {
       return key.substring(3);
@@ -1961,7 +1990,7 @@ public class ChatAssistant<T extends Message> extends Div {
     if (key.matches("Digit[0-9]")) {
       return key.substring(5);
     }
-    return " ".equals(key) ? "Space" : key;
+    return PUNCTUATION_KEYS.getOrDefault(key, key);
   }
 
   private static String toJsonArray(final Collection<String> values) {
