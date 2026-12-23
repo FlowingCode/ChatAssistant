@@ -264,21 +264,22 @@ vaadin-popover.fc-chat-assistant-popover::part(overlay) {
     border-radius: var(--lumo-border-radius-l, var(--vaadin-radius-l, 12px));
 }
 
-/* The window grows in each time it is shown, since the part is not displayed while the popover is
-   closed. It may open above or below the FAB, so it does not move. Closing is not animated: the
-   popover only waits for an animation of its overlay element, which lives in the popover's shadow
-   root, out of this stylesheet's reach. */
+/* The window grows out of the FAB each time it is shown, since the part is not displayed while the
+   popover is closed: from its bottom edge, as it opens above the FAB unless there is no room. Closing
+   is not animated: the popover only waits for an animation of its overlay element, which lives in
+   the popover's shadow root, out of this stylesheet's reach. */
 @media (prefers-reduced-motion: no-preference) {
     vaadin-popover-overlay.fc-chat-assistant-popover::part(overlay),
     vaadin-popover.fc-chat-assistant-popover::part(overlay) {
-        animation: fc-chat-assistant-window-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+        animation: fc-chat-assistant-window-in 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+        transform-origin: bottom center;
     }
 }
 
 @keyframes fc-chat-assistant-window-in {
     from {
         opacity: 0;
-        transform: scale(0.96);
+        transform: scale(0.9);
     }
 }
 
