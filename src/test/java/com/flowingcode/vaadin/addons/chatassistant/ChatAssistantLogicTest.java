@@ -231,6 +231,50 @@ public class ChatAssistantLogicTest {
     assertFalse(chat.fab.getElement().hasAttribute("position-memory"));
   }
 
+  // windowSizeMemory ---------------------------------------------------------
+
+  @Test
+  public void windowSizeMemory_isOffByDefault() {
+    assertEquals(Duration.ZERO, newChatAssistant().getWindowSizeMemory());
+  }
+
+  @Test
+  public void windowSizeMemory_isSetFromTheBuilder() {
+    final ChatAssistant<Message> chat =
+        ChatAssistant.<Message>builder().windowSizeMemory(Duration.ofDays(30)).build();
+    assertEquals(Duration.ofDays(30), chat.getWindowSizeMemory());
+  }
+
+  @Test
+  public void windowSizeMemory_rejectsNegativeTimeouts() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    assertThrows(
+        IllegalArgumentException.class, () -> chat.setWindowSizeMemory(Duration.ofSeconds(-1)));
+  }
+
+  @Test
+  public void windowSizeMemory_rejectsTimeoutsUnderOneMillisecond() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    assertThrows(
+        IllegalArgumentException.class, () -> chat.setWindowSizeMemory(Duration.ofNanos(1)));
+    assertEquals(Duration.ZERO, chat.getWindowSizeMemory());
+  }
+
+  @Test
+  public void windowSizeMemory_isSentToTheClientInMilliseconds() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.setWindowSizeMemory(Duration.ofMinutes(2));
+    assertEquals("120000", chat.overlay.getElement().getAttribute("size-memory"));
+  }
+
+  @Test
+  public void windowSizeMemory_zeroRemovesTheClientAttribute() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.setWindowSizeMemory(Duration.ofMinutes(2));
+    chat.setWindowSizeMemory(Duration.ZERO);
+    assertFalse(chat.overlay.getElement().hasAttribute("size-memory"));
+  }
+
   @Test
   public void fabPositionMemory_isLeftUnchangedWhenTheTimeoutIsRejected() {
     final ChatAssistant<Message> chat = newChatAssistant();

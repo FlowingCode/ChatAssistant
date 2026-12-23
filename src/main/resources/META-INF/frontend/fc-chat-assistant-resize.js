@@ -381,6 +381,7 @@ window.fcChatAssistantResize = (root, item, container, popoverTag, sizeRaw, maxS
             }
             // A resize can pin/unpin edges, changing which handles are draggable.
             updateCanDrag();
+            fcChatAssistantSaveWindowSize(container);
         }
     }
 };
@@ -462,7 +463,65 @@ window.fcChatAssistantApplyConstraints = (overlayDiv, popoverTag) => {
 };
 
 // Re-applies the desired size and bounds (stored on the overlay Div) to the content part. Called whenever
-// the popover opens, because Vaadin rebuilds the overlay's shadow DOM and the inline size is lost.
+// the popover opens, because Vaadin rebuilds the overlay's shadow DOM and the inline size is lost. A size
+// remembered from an earlier page replaces the one the server set up for this load.
 window.fcChatAssistantRestoreWindowSize = (overlayDiv, popoverTag) => {
+    const remembered = fcChatAssistantSizeMemory(overlayDiv).restore();
+    if (remembered) {
+        fcChatAssistantSetSizeProperty(overlayDiv, '--fc-width', remembered.width);
+        fcChatAssistantSetSizeProperty(overlayDiv, '--fc-height', remembered.height);
+    }
     window.fcChatAssistantApplyConstraints(overlayDiv, popoverTag);
 };
+
+// Sets a size the server asked for. The server sends it even when its own copy did not change,
+// because the user may have resized the window since.
+window.fcChatAssistantSetWindowSize = (overlayDiv, property, value, popoverTag, opened) => {
+    overlayDiv.style.setProperty(property, value);
+    fcChatAssistantSaveWindowSize(overlayDiv);
+    if (opened) {
+        window.fcChatAssistantApplyConstraints(overlayDiv, popoverTag);
+    }
+};
+
+// A remembered size is a CSS length, such as 600px or min(950px, 90vw), or empty when never set
+function fcChatAssistantIsSize(value) {
+    return typeof value === 'string' && value.length <= 200;
+}
+
+function fcChatAssistantSetSizeProperty(overlayDiv, property, value) {
+    if (value) {
+        overlayDiv.style.setProperty(property, value);
+    }
+}
+
+function fcChatAssistantSaveWindowSize(overlayDiv) {
+    fcChatAssistantSizeMemory(overlayDiv).save({
+        width: overlayDiv.style.getPropertyValue('--fc-width'),
+        height: overlayDiv.style.getPropertyValue('--fc-height'),
+    });
+}
+
+// Remembers the window's last size, in local storage so that other tabs open with it too, while the
+// overlay Div has a size-memory timeout in milliseconds. Created once per overlay Div.
+function fcChatAssistantSizeMemory(overlayDiv) {
+    if (overlayDiv.__fcSizeMemory) {
+        return overlayDiv.__fcSizeMemory;
+    }
+    const root = overlayDiv.closest('animated-fab');
+    // Windows on the same origin share the entry unless their hosts have an id
+    const memory = window.fcChatAssistantMemory('localStorage',
+        'fc-chat-assistant-window-size' + (root?.id ? ':' + root.id : ''),
+        () => Number.parseFloat(overlayDiv.getAttribute('size-memory')) || 0,
+        (entry) => fcChatAssistantIsSize(entry.width) && fcChatAssistantIsSize(entry.height));
+    const pageHideHandler = () => memory.touch();
+    window.addEventListener('pagehide', pageHideHandler);
+    if (root) {
+        (root.__fcCleanups = root.__fcCleanups || []).push(() => {
+            window.removeEventListener('pagehide', pageHideHandler);
+            overlayDiv.__fcSizeMemory = null;
+        });
+    }
+    overlayDiv.__fcSizeMemory = memory;
+    return memory;
+}

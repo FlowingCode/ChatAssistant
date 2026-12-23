@@ -123,17 +123,13 @@ function fcChatAssistantClamp01(value) {
     return Math.min(1, Math.max(0, Number(value) || 0));
 }
 
-// Remembers where the user dragged the FAB, in the tab's session storage, while the FAB has a
-// position-memory timeout in milliseconds. Refreshing it on pagehide makes the timeout measure the
-// time away from the page.
-function fcChatAssistantPositionMemory(root, fab) {
-    // FABs on the same origin share the entry unless their hosts have an id
-    const key = 'fc-chat-assistant-fab-position' + (root.id ? ':' + root.id : '');
-    const timeout = () => Number.parseFloat(fab.getAttribute('position-memory')) || 0;
-    // Storage may be blocked or full; that must never interrupt the FAB
+// Keeps an entry in the named storage while timeout() gives a positive number of milliseconds.
+// The timeout runs from leaving the page: touch(), called on pagehide, refreshes an entry this page
+// saved or restored. Storage may be blocked or full; that must never interrupt the assistant.
+window.fcChatAssistantMemory = (storageName, key, timeout, isValid) => {
     const attempt = (action) => {
         try {
-            return action(window.sessionStorage);
+            return action(window[storageName]);
         } catch (e) {
             return null;
         }
@@ -144,12 +140,10 @@ function fcChatAssistantPositionMemory(root, fab) {
         held = false;
         attempt(storage => storage.removeItem(key));
     };
-    const isValid = (entry) => entry !== null && typeof entry === 'object'
-        && Number.isFinite(entry.x) && Number.isFinite(entry.y)
-        && Number.isFinite(entry.at) && entry.at <= Date.now();
     const readValid = () => {
         const entry = attempt(storage => JSON.parse(storage.getItem(key)));
-        return isValid(entry) ? entry : null;
+        return entry !== null && typeof entry === 'object'
+            && Number.isFinite(entry.at) && entry.at <= Date.now() && isValid(entry) ? entry : null;
     };
     // The entry if it is well formed and within the timeout; anything else is dropped
     const read = () => {
@@ -162,9 +156,9 @@ function fcChatAssistantPositionMemory(root, fab) {
     };
     const write = (entry) => attempt(storage => storage.setItem(key, JSON.stringify(entry)));
     return {
-        save(ratio) {
+        save(value) {
             if (timeout() > 0) {
-                write({ x: ratio.x, y: ratio.y, at: Date.now() });
+                write({ ...value, at: Date.now() });
                 held = true;
             }
         },
@@ -175,17 +169,40 @@ function fcChatAssistantPositionMemory(root, fab) {
                 write({ ...entry, at: Date.now() });
             }
         },
-        restore(ratio) {
+        restore() {
             const entry = timeout() > 0 ? read() : null;
+            if (entry) {
+                held = true;
+            }
+            return entry;
+        },
+        forget,
+    };
+};
+
+// Remembers where the user dragged the FAB, in the tab's session storage, while the FAB has a
+// position-memory timeout in milliseconds.
+function fcChatAssistantPositionMemory(root, fab) {
+    // FABs on the same origin share the entry unless their hosts have an id
+    const memory = window.fcChatAssistantMemory('sessionStorage',
+        'fc-chat-assistant-fab-position' + (root.id ? ':' + root.id : ''),
+        () => Number.parseFloat(fab.getAttribute('position-memory')) || 0,
+        (entry) => Number.isFinite(entry.x) && Number.isFinite(entry.y));
+    return {
+        save(ratio) {
+            memory.save({ x: ratio.x, y: ratio.y });
+        },
+        touch: memory.touch,
+        restore(ratio) {
+            const entry = memory.restore();
             if (!entry) {
                 return false;
             }
             ratio.x = fcChatAssistantClamp01(entry.x);
             ratio.y = fcChatAssistantClamp01(entry.y);
-            held = true;
             return true;
         },
-        forget,
+        forget: memory.forget,
     };
 }
 

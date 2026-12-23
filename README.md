@@ -166,6 +166,13 @@ chatAssistant.setWindowMinWidth(300);   // bounds honored on open and while resi
 chatAssistant.setWindowMaxWidth(700);
 ```
 
+The window can also keep the size the user gave it across page loads, in the browser's local
+storage, for as long as the user comes back within the given time:
+
+```java
+chatAssistant.setWindowSizeMemory(Duration.ofDays(30));
+```
+
 ### Showing something else in the window
 
 The window can show another component in place of the conversation, such as a home page with the

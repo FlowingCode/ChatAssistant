@@ -187,6 +187,7 @@ public class ChatAssistant<T extends Message> extends Div {
   private Component footerContainer;
   private FabPosition fabPosition = DEFAULT_POSITION;
   private Duration fabPositionMemory = Duration.ZERO;
+  private Duration windowSizeMemory = Duration.ZERO;
   private FabVariant activeSizeVariant = null;
   private Span whoIsTyping;
   private Registration defaultSubmitListenerRegistration;
@@ -240,6 +241,7 @@ public class ChatAssistant<T extends Message> extends Div {
         DEFAULT_RESIZE_INDICATORS_VISIBLE,
         markdownEnabled,
         messages,
+        null,
         null,
         null,
         null,
@@ -303,6 +305,8 @@ public class ChatAssistant<T extends Message> extends Div {
    * @param maxHeight the chat window maximum height ({@code null} keeps the default)
    * @param fabPositionMemory how long the FAB keeps a dragged position after the user leaves the
    *     page ({@code null} keeps it off, see {@link #setFabPositionMemory(Duration)})
+   * @param windowSizeMemory how long the chat window keeps its last size after the user leaves the
+   *     page ({@code null} keeps it off, see {@link #setWindowSizeMemory(Duration)})
    */
   @Builder
   private ChatAssistant(
@@ -322,7 +326,8 @@ public class ChatAssistant<T extends Message> extends Div {
       String height,
       String maxWidth,
       String maxHeight,
-      final Duration fabPositionMemory) {
+      final Duration fabPositionMemory,
+      final Duration windowSizeMemory) {
     if (messages != null) {
       this.messages.addAll(messages);
     }
@@ -347,6 +352,9 @@ public class ChatAssistant<T extends Message> extends Div {
     this.initializeChatWindow();
     if (fabPositionMemory != null) {
       setFabPositionMemory(fabPositionMemory);
+    }
+    if (windowSizeMemory != null) {
+      setWindowSizeMemory(windowSizeMemory);
     }
   }
 
@@ -1447,6 +1455,13 @@ public class ChatAssistant<T extends Message> extends Div {
    * @throws ArithmeticException if the timeout does not fit in a {@code long} of milliseconds
    */
   public void setFabPositionMemory(final Duration timeout) {
+    setMemoryAttribute(fab, "position-memory", timeout);
+    this.fabPositionMemory = timeout;
+  }
+
+  // Tells the client how long a memory lasts, in milliseconds; no attribute turns it off
+  private static void setMemoryAttribute(
+      final Component component, final String attribute, final Duration timeout) {
     Objects.requireNonNull(timeout, "Timeout cannot be null");
     if (timeout.isNegative()) {
       throw new IllegalArgumentException("Timeout cannot be negative");
@@ -1455,12 +1470,45 @@ public class ChatAssistant<T extends Message> extends Div {
     if (millis == 0 && !timeout.isZero()) {
       throw new IllegalArgumentException("Timeout cannot be under one millisecond");
     }
-    this.fabPositionMemory = timeout;
     if (millis == 0) {
-      fab.getElement().removeAttribute("position-memory");
+      component.getElement().removeAttribute(attribute);
     } else {
-      fab.getElement().setAttribute("position-memory", String.valueOf(millis));
+      component.getElement().setAttribute(attribute, String.valueOf(millis));
     }
+  }
+
+  /**
+   * Makes the chat window keep the last size it had across page loads, as long as the user comes
+   * back within the given time after leaving the page. The size is the one the user resized the
+   * window to, or the last one set with {@link #setWindowWidth(String)} or
+   * {@link #setWindowHeight(String)} after the assistant was attached; sizes set before, which a
+   * view sets up on every load, do not replace it. The size is kept in the browser's local
+   * storage, so other tabs on the same origin open with it too. It applies to the window in
+   * desktop mode only.
+   *
+   * <p>Assistants on the same origin share the saved size unless they have different ids, so set
+   * the id before the assistant is attached. The timeout has millisecond precision.
+   * {@link Duration#ZERO}, the default, turns the memory off; a size saved earlier is then ignored.
+   *
+   * @since 5.3.0
+   * @param timeout how long the size outlives the page; not {@code null}, not negative and, unless
+   *     zero, at least one millisecond
+   * @throws IllegalArgumentException if the timeout is negative or under one millisecond
+   * @throws ArithmeticException if the timeout does not fit in a {@code long} of milliseconds
+   */
+  public void setWindowSizeMemory(final Duration timeout) {
+    setMemoryAttribute(overlay, "size-memory", timeout);
+    this.windowSizeMemory = timeout;
+  }
+
+  /**
+   * Returns how long the chat window keeps its last size after the user leaves the page.
+   *
+   * @since 5.3.0
+   * @see #setWindowSizeMemory(Duration)
+   */
+  public Duration getWindowSizeMemory() {
+    return windowSizeMemory;
   }
 
   /**
@@ -1629,8 +1677,22 @@ public class ChatAssistant<T extends Message> extends Div {
     }
     // Persist the desired size on the durable overlay Div (as a custom property that survives
     // close/reopen); the actual content part is sized by applyWindowConstraints on open.
-    overlay.getStyle().set("height".equals(dimension) ? CSS_HEIGHT : CSS_WIDTH, value);
-    applyWindowConstraints();
+    final String property = "height".equals(dimension) ? CSS_HEIGHT : CSS_WIDTH;
+    overlay.getStyle().set(property, value);
+    if (isAttached()) {
+      // The user may have resized the window since, which the server does not know about, so the
+      // size goes to the client even when it did not change here
+      getElement()
+          .executeJs(
+              "window.fcChatAssistantSetWindowSize($0, $1, $2, $3, $4);",
+              overlay,
+              property,
+              value,
+              DEFAULT_POPOVER_TAG,
+              chatWindow.isOpened());
+    } else {
+      applyWindowConstraints();
+    }
   }
 
   /**
