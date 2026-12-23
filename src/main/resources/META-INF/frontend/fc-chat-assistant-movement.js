@@ -251,6 +251,38 @@ window.fcChatAssistantShortcut = (root) => {
     (root.__fcCleanups = root.__fcCleanups || []).push(off);
 };
 
+// Puts the unread count in front of the page's title while the host asks for it and is visible,
+// and again in front of any title the page sets meanwhile. Returns what stops it.
+function fcChatAssistantTitleCount(root) {
+    // What this assistant put in front of the title, taken off before putting the next one
+    let prefix = '';
+    const apply = () => {
+        const count = root.hasAttribute('unread-in-title') && !root.hidden
+            ? Number.parseInt(root.getAttribute('unread'), 10) || 0 : 0;
+        const title = document.title;
+        const base = prefix && title.startsWith(prefix) ? title.slice(prefix.length) : title;
+        prefix = count > 0 ? `(${count}) ` : '';
+        if (title !== prefix + base) {
+            document.title = prefix + base;
+        }
+    };
+    const rootObserver = new MutationObserver(apply);
+    rootObserver.observe(root, { attributes: true, attributeFilter: ['unread', 'unread-in-title', 'hidden'] });
+    // Setting the title replaces the text of the title element, or adds the element
+    const titleObserver = new MutationObserver(apply);
+    titleObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
+    apply();
+    return () => {
+        rootObserver.disconnect();
+        titleObserver.disconnect();
+        const title = document.title;
+        if (prefix && title.startsWith(prefix)) {
+            document.title = title.slice(prefix.length);
+        }
+        prefix = '';
+    };
+}
+
 window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, positionRaw) => {
     // Prevent duplicate initialization
     const guard = `__fcChatAssistantMovement`;
@@ -302,8 +334,10 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     const visibilityObserver = new MutationObserver(
         () => window.fcChatAssistantPortalFab(item, fab.hasAttribute('anchored')));
     visibilityObserver.observe(root, { attributes: true, attributeFilter: ['hidden'] });
+    const stopTitleCount = fcChatAssistantTitleCount(root);
 
     (root.__fcCleanups = root.__fcCleanups || []).push(() => {
+        stopTitleCount();
         window.removeEventListener("resize", resizeHandler);
         root.__fcFab = null;
         window.removeEventListener("pagehide", pageHideHandler);

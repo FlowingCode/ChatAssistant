@@ -2592,11 +2592,35 @@ public class ChatAssistant<T extends Message> extends Div {
   public void setUnreadMessages(int unreadMessages) {
     this.unreadMessages = unreadMessages >= 0 ? Math.min(unreadMessages, 99) : 0;
     unreadBadge.setText(String.valueOf(this.unreadMessages));
+    getElement().setAttribute("unread", String.valueOf(this.unreadMessages));
     if (this.unreadMessages > 0) {
       unreadBadge.getStyle().setScale("1");
     } else {
       unreadBadge.getStyle().setScale("0");
     }
+  }
+
+  /**
+   * Shows the number of unread messages in front of the page's title, as in "(3) Inbox", while
+   * there are any and the assistant is visible, so that it can be seen from other tabs. The page
+   * may change its title meanwhile; the count stays in front of the new one. Off by default.
+   *
+   * @since 5.3.0
+   * @param shown whether the page's title shows the number of unread messages
+   * @see #setUnreadMessages(int)
+   */
+  public void setUnreadCountInTitle(boolean shown) {
+    getElement().setAttribute("unread-in-title", shown);
+  }
+
+  /**
+   * Returns whether the page's title shows the number of unread messages.
+   *
+   * @since 5.3.0
+   * @see #setUnreadCountInTitle(boolean)
+   */
+  public boolean isUnreadCountInTitle() {
+    return getElement().hasAttribute("unread-in-title");
   }
 
   /**

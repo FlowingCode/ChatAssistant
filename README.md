@@ -224,6 +224,16 @@ does:
 chatAssistant.setOpenShortcut(Key.KEY_K, KeyModifier.ALT, KeyModifier.SHIFT);
 ```
 
+### Unread messages
+
+The FAB's badge shows the number given to `setUnreadMessages`. The page's title can show it too,
+as in "(3) Inbox", so that it can be seen from other tabs:
+
+```java
+chatAssistant.setUnreadCountInTitle(true);
+chatAssistant.setUnreadMessages(3);
+```
+
 ### Showing something else in the window
 
 The window can show another component in place of the conversation, such as a home page with the

@@ -273,6 +273,31 @@ public class ChatAssistantLogicTest {
         () -> chat.setOpenShortcut(Key.KEY_K, KeyModifier.ALT_GRAPH));
   }
 
+  // unreadCountInTitle -------------------------------------------------------
+
+  @Test
+  public void unreadCountInTitle_isOffByDefault() {
+    assertFalse(newChatAssistant().isUnreadCountInTitle());
+  }
+
+  @Test
+  public void unreadCountInTitle_isSentToTheClient() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.setUnreadCountInTitle(true);
+    assertTrue(chat.getElement().hasAttribute("unread-in-title"));
+    chat.setUnreadCountInTitle(false);
+    assertFalse(chat.isUnreadCountInTitle());
+  }
+
+  @Test
+  public void unreadMessages_areSentToTheClientAsShownOnTheBadge() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.setUnreadMessages(150);
+    assertEquals("99", chat.getElement().getAttribute("unread"));
+    chat.setUnreadMessages(-1);
+    assertEquals("0", chat.getElement().getAttribute("unread"));
+  }
+
   // fabPositionMemory --------------------------------------------------------
 
   @Test
