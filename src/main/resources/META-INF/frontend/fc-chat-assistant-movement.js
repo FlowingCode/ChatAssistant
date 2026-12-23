@@ -54,9 +54,11 @@ if (!customElements.get('animated-fab')) {
 // would otherwise trap the wrapper. Inside a shadow root the wrapper stays in place, as the portal
 // would strip its scoped styles, so such an ancestor can still trap it there. When it is not
 // anchored, the wrapper is returned to its home slot so position:absolute stays relative to its
-// container. Idempotent.
+// container. A hidden host keeps the wrapper home, where it is hidden along with the host.
+// Idempotent.
 window.fcChatAssistantPortalFab = (item, anchored) => {
-    if (anchored && (item.__fcHome ? item.__fcHome.parent : item.parentNode)?.getRootNode() === document) {
+    if (anchored && !item.__fcRoot?.hidden
+            && (item.__fcHome ? item.__fcHome.parent : item.parentNode)?.getRootNode() === document) {
         if (item.parentNode !== document.body) {
             // Remember where the wrapper lived so it can be put back on teardown / un-anchor.
             item.__fcHome = item.__fcHome || { parent: item.parentNode, next: item.nextSibling };
@@ -230,9 +232,16 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     const pageHideHandler = () => memory.touch();
     window.addEventListener("pagehide", pageHideHandler);
 
+    // Hiding the host would not hide a wrapper lifted into <body>, so it goes back home meanwhile
+    item.__fcRoot = root;
+    const visibilityObserver = new MutationObserver(
+        () => window.fcChatAssistantPortalFab(item, fab.hasAttribute('anchored')));
+    visibilityObserver.observe(root, { attributes: true, attributeFilter: ['hidden'] });
+
     (root.__fcCleanups = root.__fcCleanups || []).push(() => {
         window.removeEventListener("resize", resizeHandler);
         window.removeEventListener("pagehide", pageHideHandler);
+        visibilityObserver.disconnect();
         window.fcChatAssistantMobileModeOff?.(root);
         window.fcChatAssistantScreenSizeOffAll?.(root);
         // Put the wrapper back in its home slot so it is removed with the detached host, not left
