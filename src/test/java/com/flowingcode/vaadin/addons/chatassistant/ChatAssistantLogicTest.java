@@ -206,7 +206,7 @@ public class ChatAssistantLogicTest {
   @Test
   public void openShortcut_isOffByDefault() {
     final ChatAssistant<Message> chat = newChatAssistant();
-    assertFalse(chat.fab.getElement().hasAttribute("open-shortcut"));
+    assertFalse(chat.getElement().hasAttribute("open-shortcut"));
     assertFalse(chat.fab.getElement().hasAttribute("aria-keyshortcuts"));
   }
 
@@ -216,7 +216,7 @@ public class ChatAssistantLogicTest {
     chat.setOpenShortcut(Key.KEY_K, KeyModifier.SHIFT, KeyModifier.ALT);
     assertEquals(
         "{\"keys\":[\"KeyK\"],\"modifiers\":[\"Alt\",\"Shift\"]}",
-        chat.fab.getElement().getAttribute("open-shortcut"));
+        chat.getElement().getAttribute("open-shortcut"));
     assertEquals("Alt+Shift+K", chat.fab.getElement().getAttribute("aria-keyshortcuts"));
   }
 
@@ -226,7 +226,7 @@ public class ChatAssistantLogicTest {
     chat.setOpenShortcut(Key.of("\"", "\\"), KeyModifier.CONTROL);
     assertEquals(
         "{\"keys\":[\"\\\"\",\"\\\\\"],\"modifiers\":[\"Control\"]}",
-        chat.fab.getElement().getAttribute("open-shortcut"));
+        chat.getElement().getAttribute("open-shortcut"));
   }
 
   @Test
@@ -235,7 +235,7 @@ public class ChatAssistantLogicTest {
     chat.setOpenShortcut(Key.SPACE, KeyModifier.CONTROL);
     assertEquals("Control+Space", chat.fab.getElement().getAttribute("aria-keyshortcuts"));
     chat.setOpenShortcut(null);
-    assertFalse(chat.fab.getElement().hasAttribute("open-shortcut"));
+    assertFalse(chat.getElement().hasAttribute("open-shortcut"));
     assertFalse(chat.fab.getElement().hasAttribute("aria-keyshortcuts"));
   }
 
@@ -255,7 +255,7 @@ public class ChatAssistantLogicTest {
     assertThrows(IllegalArgumentException.class, () -> chat.setOpenShortcut(Key.KEY_K));
     assertThrows(
         IllegalArgumentException.class, () -> chat.setOpenShortcut(Key.KEY_K, KeyModifier.SHIFT));
-    assertFalse(chat.fab.getElement().hasAttribute("open-shortcut"));
+    assertFalse(chat.getElement().hasAttribute("open-shortcut"));
   }
 
   @Test

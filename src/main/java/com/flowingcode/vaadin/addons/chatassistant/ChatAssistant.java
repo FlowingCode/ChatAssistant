@@ -636,6 +636,8 @@ public class ChatAssistant<T extends Message> extends Div {
       super.setVisible(true);
     }
     ComponentUtil.setData(ui, UI_INSTANCE_KEY, this);
+    // Not set up with the FAB, which the browser may not have
+    getElement().executeJs("window.fcChatAssistantShortcut(this);");
     addComponentRefreshedListener(
         "fc-chat-assistant-drag-listener",
         "window.fcChatAssistantMovement($0, $1, $2, $3, $4, $5);",
@@ -1947,7 +1949,7 @@ public class ChatAssistant<T extends Message> extends Div {
   public void setOpenShortcut(final Key key, final KeyModifier... modifiers) {
     final Element element = fab.getElement();
     if (key == null) {
-      element.removeAttribute("open-shortcut");
+      getElement().removeAttribute("open-shortcut");
       element.removeAttribute("aria-keyshortcuts");
       return;
     }
@@ -1973,7 +1975,7 @@ public class ChatAssistant<T extends Message> extends Div {
             .filter(given::contains)
             .map(modifier -> modifier.getKeys().get(0))
             .collect(Collectors.toList());
-    element.setAttribute(
+    getElement().setAttribute(
         "open-shortcut",
         "{\"keys\":" + toJsonArray(key.getKeys()) + ",\"modifiers\":" + toJsonArray(names) + "}");
     final List<String> combination = new ArrayList<>(names);

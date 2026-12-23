@@ -206,17 +206,17 @@ function fcChatAssistantPositionMemory(root, fab) {
     };
 }
 
-// Whether a key press is the FAB's open shortcut: its key, by place or by value, with exactly its
-// modifiers. AltGr, which some systems report as Control and Alt, types characters instead, as does
-// an input method composing text.
-function fcChatAssistantIsOpenShortcut(fab, e) {
+// Whether a key press is the assistant's open shortcut: its key, by place or by value, with exactly
+// its modifiers. AltGr, which some systems report as Control and Alt, types characters instead, as
+// does an input method composing text.
+function fcChatAssistantIsOpenShortcut(root, e) {
     if (e.repeat || e.defaultPrevented || e.isComposing || e.getModifierState?.('AltGraph')
-            || !fab.hasAttribute('open-shortcut')) {
+            || !root.hasAttribute('open-shortcut')) {
         return false;
     }
     let shortcut;
     try {
-        shortcut = JSON.parse(fab.getAttribute('open-shortcut'));
+        shortcut = JSON.parse(root.getAttribute('open-shortcut'));
     } catch (error) {
         return false;
     }
@@ -225,6 +225,28 @@ function fcChatAssistantIsOpenShortcut(fab, e) {
         && (shortcut.keys.includes(e.code) || shortcut.keys.includes(e.key))
         && Object.entries(pressed).every(([name, down]) => down === shortcut.modifiers.includes(name));
 }
+
+// Listens for the open shortcut on the whole page while the assistant is in it. Set up by the
+// assistant when it attaches, again after each reattach, and torn down when it leaves the page.
+window.fcChatAssistantShortcut = (root) => {
+    root.__fcShortcutOff?.();
+    const handler = (e) => {
+        if (fcChatAssistantIsOpenShortcut(root, e) && !root.hidden
+                && root.__fcFab?.checkVisibility()) {
+            e.preventDefault();
+            root.$server?.onClick();
+        }
+    };
+    window.addEventListener('keydown', handler);
+    const off = () => {
+        window.removeEventListener('keydown', handler);
+        if (root.__fcShortcutOff === off) {
+            root.__fcShortcutOff = null;
+        }
+    };
+    root.__fcShortcutOff = off;
+    (root.__fcCleanups = root.__fcCleanups || []).push(off);
+};
 
 window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, positionRaw) => {
     // Prevent duplicate initialization
@@ -269,13 +291,8 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     window.addEventListener("resize", resizeHandler);
     const pageHideHandler = () => memory.touch();
     window.addEventListener("pagehide", pageHideHandler);
-    const shortcutHandler = (e) => {
-        if (fcChatAssistantIsOpenShortcut(fab, e) && !root.hidden && fab.checkVisibility()) {
-            e.preventDefault();
-            root.$server?.onClick();
-        }
-    };
-    window.addEventListener("keydown", shortcutHandler);
+    // The shortcut acts while the FAB shows
+    root.__fcFab = fab;
 
     // Hiding the host would not hide a wrapper lifted into <body>, so it goes back home meanwhile
     item.__fcRoot = root;
@@ -285,7 +302,7 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
 
     (root.__fcCleanups = root.__fcCleanups || []).push(() => {
         window.removeEventListener("resize", resizeHandler);
-        window.removeEventListener("keydown", shortcutHandler);
+        root.__fcFab = null;
         window.removeEventListener("pagehide", pageHideHandler);
         visibilityObserver.disconnect();
         window.fcChatAssistantMobileModeOff?.(root);
