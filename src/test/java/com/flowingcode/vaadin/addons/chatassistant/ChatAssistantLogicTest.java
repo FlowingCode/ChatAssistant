@@ -264,7 +264,7 @@ public class ChatAssistantLogicTest {
   public void windowSizeMemory_isSentToTheClientInMilliseconds() {
     final ChatAssistant<Message> chat = newChatAssistant();
     chat.setWindowSizeMemory(Duration.ofMinutes(2));
-    assertEquals("120000", chat.overlay.getElement().getAttribute("size-memory"));
+    assertEquals("120000", chat.getElement().getAttribute("size-memory"));
   }
 
   @Test
@@ -272,7 +272,7 @@ public class ChatAssistantLogicTest {
     final ChatAssistant<Message> chat = newChatAssistant();
     chat.setWindowSizeMemory(Duration.ofMinutes(2));
     chat.setWindowSizeMemory(Duration.ZERO);
-    assertFalse(chat.overlay.getElement().hasAttribute("size-memory"));
+    assertFalse(chat.getElement().hasAttribute("size-memory"));
   }
 
   @Test

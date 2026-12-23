@@ -1497,7 +1497,7 @@ public class ChatAssistant<T extends Message> extends Div {
    * @throws ArithmeticException if the timeout does not fit in a {@code long} of milliseconds
    */
   public void setWindowSizeMemory(final Duration timeout) {
-    setMemoryAttribute(overlay, "size-memory", timeout);
+    setMemoryAttribute(this, "size-memory", timeout);
     this.windowSizeMemory = timeout;
   }
 
@@ -1629,9 +1629,10 @@ public class ChatAssistant<T extends Message> extends Div {
   }
 
   /**
-   * Sets the chat window's initial height. Prefer absolute or viewport-relative units (e.g. "400px",
-   * "60vh"); a percentage resolves against the popover, not the viewport, and may not behave as
-   * expected.
+   * Sets the chat window's height. Set after the assistant is attached, it replaces the height
+   * the user gave the window by resizing it. Prefer absolute or viewport-relative units (e.g.
+   * "400px", "60vh"); a percentage resolves against the popover, not the viewport, and may not
+   * behave as expected.
    *
    * @param height the height as a CSS length
    */
@@ -1640,7 +1641,8 @@ public class ChatAssistant<T extends Message> extends Div {
   }
 
   /**
-   * Sets the chat window's initial height. Use absolute units (e.g. 400).
+   * Sets the chat window's height. Set after the assistant is attached, it replaces the height
+   * the user gave the window by resizing it. Use absolute units (e.g. 400).
    *
    * @since 5.1.0
    * @param height the height in px (e.g. 400)
@@ -1650,9 +1652,10 @@ public class ChatAssistant<T extends Message> extends Div {
   }
 
   /**
-   * Sets the chat window's initial width. Prefer absolute or viewport-relative units (e.g. "400px",
-   * "40vw"); a percentage resolves against the popover, not the viewport, and may not behave as
-   * expected.
+   * Sets the chat window's width. Set after the assistant is attached, it replaces the width
+   * the user gave the window by resizing it. Prefer absolute or viewport-relative units (e.g.
+   * "400px", "40vw"); a percentage resolves against the popover, not the viewport, and may not
+   * behave as expected.
    *
    * @param width the width as a CSS length
    */
@@ -1661,7 +1664,8 @@ public class ChatAssistant<T extends Message> extends Div {
   }
 
   /**
-   * Sets the chat window's initial width. Use absolute units (e.g. 400).
+   * Sets the chat window's width. Set after the assistant is attached, it replaces the width
+   * the user gave the window by resizing it. Use absolute units (e.g. 400).
    *
    * @since 5.1.0
    * @param width the width in px (e.g. 400)
@@ -1684,12 +1688,13 @@ public class ChatAssistant<T extends Message> extends Div {
       // size goes to the client even when it did not change here
       getElement()
           .executeJs(
-              "window.fcChatAssistantSetWindowSize($0, $1, $2, $3, $4);",
+              "window.fcChatAssistantSetWindowSize($0, $1, $2, $3, $4, $5);",
               overlay,
               property,
               value,
               DEFAULT_POPOVER_TAG,
-              chatWindow.isOpened());
+              chatWindow.isOpened(),
+              getElement());
     } else {
       applyWindowConstraints();
     }
@@ -1790,9 +1795,10 @@ public class ChatAssistant<T extends Message> extends Div {
             // overlay Div.
             this.getElement()
                 .executeJs(
-                    "window.fcChatAssistantRestoreWindowSize($0, $1);",
+                    "window.fcChatAssistantRestoreWindowSize($0, $1, $2);",
                     overlay,
-                    DEFAULT_POPOVER_TAG);
+                    DEFAULT_POPOVER_TAG,
+                    getElement());
             // Re-establish the chat-window size observers against the freshly laid-out overlay and
             // re-deliver the current state for this open.
             screenSizeListeners.keySet().forEach(this::applyScreenSizeListener);
