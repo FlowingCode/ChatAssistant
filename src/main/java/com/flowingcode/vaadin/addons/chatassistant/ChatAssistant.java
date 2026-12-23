@@ -20,6 +20,7 @@
 package com.flowingcode.vaadin.addons.chatassistant;
 
 import com.flowingcode.vaadin.addons.chatassistant.model.ChatAssistantMode;
+import com.flowingcode.vaadin.addons.chatassistant.model.ChatPresentation;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabAction;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabPosition;
@@ -34,6 +35,7 @@ import com.vaadin.flow.component.ComponentEvent;
 import com.vaadin.flow.component.ComponentEventListener;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.DetachEvent;
+import com.vaadin.flow.component.HasComponents;
 import com.vaadin.flow.component.Tag;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.avatar.Avatar;
@@ -125,6 +127,13 @@ public class ChatAssistant<T extends Message> extends Div {
   private ResizeIndicatorStyle resizeIndicatorStyle = ResizeIndicatorStyle.ARROW;
   // Whether the window covers the whole page, as the dialog of mobile mode
   private boolean maximized;
+  private ChatPresentation presentation = ChatPresentation.FLOATING;
+  // Holds the conversation in the assistant's own box while it shows inline
+  private final Div inlineHost = new Div();
+  private boolean inlineOpened;
+  // The opened state listeners were last told, and whether the conversation is moving meanwhile
+  private boolean notifiedOpened;
+  private boolean placing;
   private boolean resizeIndicatorsOnHover;
 
   /** The resize handle directions, in creation order. */
@@ -179,6 +188,7 @@ public class ChatAssistant<T extends Message> extends Div {
   private static final String BODY_CLASS = "fc-chat-assistant-body";
   private static final String NO_PADDING_THEME = "no-padding";
   private static final String MAXIMIZED_CLASS = "fc-chat-assistant-maximized";
+  private static final String INLINE_CLASS = "fc-chat-assistant-inline";
   // Theme-agnostic token fallback chains (Lumo token, then Aura token, then a literal) so the badge
   // renders correctly under both the Lumo and Aura themes of Vaadin 25.
   private static final String DEFAULT_UNREAD_BADGE_BACKGROUND ="var(--lumo-warning-color, var(--aura-accent-color, #e07a00))";
@@ -454,6 +464,7 @@ public class ChatAssistant<T extends Message> extends Div {
           if (ev.isOpened()) {
             screenSizeListeners.keySet().forEach(this::applyScreenSizeListener);
           }
+          fireOpenedChange(ev.isFromClient());
         });
 
     this.fabIcon = fabIcon != null ? fabIcon : createDefaultFabIcon();
@@ -551,7 +562,9 @@ public class ChatAssistant<T extends Message> extends Div {
     setFabAnchoredToViewport(fabAnchoredToViewport);
     setResizeIndicatorsVisible(resizeIndicatorsVisible);
 
-    add(chatWindow, fabWrapper, mobileChatWindow);
+    inlineHost.addClassName(INLINE_CLASS);
+    inlineHost.setVisible(false);
+    add(chatWindow, fabWrapper, mobileChatWindow, inlineHost);
   }
 
   /**
@@ -673,7 +686,10 @@ public class ChatAssistant<T extends Message> extends Div {
    */
   @ClientCallable
   protected void onClick() {
-    if (isOpened()) {
+    // Inline, a shortcut shows or hides the conversation; there is no FAB to offer a menu
+    if (presentation == ChatPresentation.INLINE) {
+      setOpened(!isOpened());
+    } else if (isOpened()) {
       close();
     } else if (isFabMenuOpened()) {
       closeFabMenu(true);
@@ -1299,23 +1315,26 @@ public class ChatAssistant<T extends Message> extends Div {
     }
   }
 
-  /** Opens the chat window. */
+  /** Opens the chat window, or shows the conversation in {@link ChatPresentation#INLINE}. */
   public void open() {
     closeFabMessage(FabMessageClosedEvent.Reason.OPENED, false);
     closeFabMenu();
-    if (usesDialog()) {
-      mobileChatWindow.open();
-    } else {
-      chatWindow.open();
+    switch (surface()) {
+      case DIALOG -> mobileChatWindow.open();
+      case INLINE -> setInlineOpened(true);
+      default -> chatWindow.open();
     }
   }
 
-  /** Closes the chat window, which then opens again at its normal size if it was maximized. */
+  /**
+   * Closes the chat window, which then opens again at its normal size if it was maximized, or hides
+   * the conversation in {@link ChatPresentation#INLINE}.
+   */
   public void close() {
-    if (usesDialog()) {
-      mobileChatWindow.close();
-    } else {
-      chatWindow.close();
+    switch (surface()) {
+      case DIALOG -> mobileChatWindow.close();
+      case INLINE -> setInlineOpened(false);
+      default -> chatWindow.close();
     }
     if (maximized) {
       applyMaximized(false, false);
@@ -1324,7 +1343,105 @@ public class ChatAssistant<T extends Message> extends Div {
 
   /** Returns true if the chat window is opened, false otherwise. */
   public boolean isOpened() {
-    return usesDialog() ? mobileChatWindow.isOpened() : chatWindow.isOpened();
+    return switch (surface()) {
+      case DIALOG -> mobileChatWindow.isOpened();
+      case INLINE -> inlineOpened;
+      default -> chatWindow.isOpened();
+    };
+  }
+
+  /**
+   * Shows the conversation in a window that floats over the page, opened from the FAB, or inline,
+   * in the assistant's own box: without the FAB, where the assistant's parent lays it out, such as
+   * a side panel of the page. Inline, the conversation fills the box, so give the assistant a size
+   * (for instance {@code setSizeFull()} in a sized parent); {@link #open()} and {@link #close()}
+   * show and hide it, and it stays inline in mobile mode and when maximized. The opened state
+   * carries over.
+   *
+   * @since 5.3.0
+   * @param presentation where the conversation shows, not {@code null}
+   */
+  public void setPresentation(ChatPresentation presentation) {
+    Objects.requireNonNull(presentation, "Presentation cannot be null");
+    if (this.presentation == presentation) {
+      return;
+    }
+    final boolean wasOpened = isOpened();
+    this.presentation = presentation;
+    final boolean inline = presentation == ChatPresentation.INLINE;
+    getElement().setAttribute("presentation", presentation.name().toLowerCase(Locale.ROOT));
+    fabWrapper.setVisible(!inline);
+    if (inline) {
+      closeFabMessage(FabMessageClosedEvent.Reason.OPENED, false);
+      closeFabMenu();
+    }
+    updateContainerPadding();
+    placeContainer(wasOpened);
+  }
+
+  /**
+   * Returns where the conversation shows.
+   *
+   * @since 5.3.0
+   * @see #setPresentation(ChatPresentation)
+   */
+  public ChatPresentation getPresentation() {
+    return presentation;
+  }
+
+  /**
+   * Adds a listener notified when the conversation is shown or hidden, whatever shows it: the
+   * window, the full-screen dialog or the assistant itself inline. Moving the conversation from
+   * one to another while it shows, as switching to mobile mode does, notifies nothing.
+   *
+   * @since 5.3.0
+   * @param listener the listener to add
+   * @return a registration for removing the listener
+   */
+  public Registration addOpenedChangeListener(ComponentEventListener<OpenedChangeEvent> listener) {
+    return addListener(OpenedChangeEvent.class, listener);
+  }
+
+  /**
+   * Fired when the conversation is shown or hidden.
+   *
+   * @since 5.3.0
+   */
+  public static class OpenedChangeEvent extends ComponentEvent<ChatAssistant<?>> {
+
+    private final boolean opened;
+
+    protected OpenedChangeEvent(ChatAssistant<?> source, boolean fromClient, boolean opened) {
+      super(source, fromClient);
+      this.opened = opened;
+    }
+
+    /** Returns whether the conversation shows now. */
+    public boolean isOpened() {
+      return opened;
+    }
+  }
+
+  private void setInlineOpened(boolean opened) {
+    inlineOpened = opened;
+    inlineHost.setVisible(opened);
+    fireOpenedChange(false);
+  }
+
+  // Tells listeners about a change of the opened state, once a move between surfaces has settled
+  private void fireOpenedChange(boolean fromClient) {
+    if (placing) {
+      return;
+    }
+    final boolean opened = isOpened();
+    if (opened != notifiedOpened) {
+      notifiedOpened = opened;
+      if (opened) {
+        // Each surface lays the conversation out anew, so listeners get the size it has there
+        screenSizeListeners.keySet().forEach(this::applyScreenSizeListener);
+      }
+      fireEvent(new OpenedChangeEvent(this, fromClient, opened));
+    }
   }
 
   /**
@@ -1395,39 +1512,72 @@ public class ChatAssistant<T extends Message> extends Div {
     fireEvent(new MaximizedChangedEvent(this, fromClient, maximized));
   }
 
-  // The window shows as the full-screen dialog in mobile mode and while maximized
-  private boolean usesDialog() {
-    return isMobile() || maximized;
+  // What shows the conversation
+  private enum Surface {
+    POPOVER,
+    DIALOG,
+    INLINE
   }
 
-  // Puts the conversation in the surface the window uses now, open if the window was
+  // Inline, the assistant shows the conversation itself; otherwise the full-screen dialog does in
+  // mobile mode and while maximized, and the popover the rest of the time
+  private Surface surface() {
+    if (presentation == ChatPresentation.INLINE) {
+      return Surface.INLINE;
+    }
+    return isMobile() || maximized ? Surface.DIALOG : Surface.POPOVER;
+  }
+
+  // The window shows as the full-screen dialog
+  private boolean usesDialog() {
+    return surface() == Surface.DIALOG;
+  }
+
+  private HasComponents holderOf(Surface surface) {
+    return switch (surface) {
+      case DIALOG -> mobileChatWindow;
+      case INLINE -> inlineHost;
+      default -> overlay;
+    };
+  }
+
+  // Puts the conversation in the surface used now, open if it was open in the one it leaves
   private void placeContainer(boolean wasOpened) {
-    final boolean moves = usesDialog()
-        ? overlay.getChildren().anyMatch(child -> child == container)
-        : mobileChatWindow.getChildren().anyMatch(child -> child == container);
-    if (moves) {
-      // Moving the messages resets their scroll, which the list does not notice
-      content.getElement().executeJs("window.fcChatAssistantRestoreScroll(this)");
-    }
-    if (usesDialog()) {
-      if (overlay.getChildren().anyMatch(child -> child == container)) {
-        overlay.remove(container);
-        mobileChatWindow.add(container);
+    final Surface target = surface();
+    final HasComponents holder = holderOf(target);
+    placing = true;
+    try {
+      if (container.getParent().orElse(null) != holder) {
+        // Moving the messages resets their scroll, which the list does not notice
+        content.getElement().executeJs("window.fcChatAssistantRestoreScroll(this)");
+        container.getParent().ifPresent(parent -> ((HasComponents) parent).remove(container));
+        holder.add(container);
       }
-      if (wasOpened) {
+      // Only the surface used now may be open
+      if (target != Surface.POPOVER) {
         chatWindow.close();
-        mobileChatWindow.open();
       }
-    } else {
-      if (mobileChatWindow.getChildren().anyMatch(child -> child == container)) {
-        mobileChatWindow.remove(container);
-        overlay.add(container);
-      }
-      if (wasOpened) {
+      if (target != Surface.DIALOG) {
         mobileChatWindow.close();
-        chatWindow.open();
       }
+      if (target != Surface.INLINE) {
+        inlineOpened = false;
+        inlineHost.setVisible(false);
+      }
+      if (wasOpened && !isOpened()) {
+        switch (target) {
+          case DIALOG -> mobileChatWindow.open();
+          case INLINE -> {
+            inlineOpened = true;
+            inlineHost.setVisible(true);
+          }
+          default -> chatWindow.open();
+        }
+      }
+    } finally {
+      placing = false;
     }
+    fireOpenedChange(false);
   }
 
   /** Returns true if the component is currently in {@link ChatAssistantMode#MOBILE} mode. */
@@ -2035,6 +2185,7 @@ public class ChatAssistant<T extends Message> extends Div {
                         DEFAULT_RESIZER_SIZE,
                         DEFAULT_MAX_RESIZER_SIZE));
           }
+          fireOpenedChange(ev.isFromClient());
         });
   }
 

@@ -490,3 +490,24 @@ vaadin-dialog.fc-chat-assistant-maximized::part(overlay) {
     flex: 1;
     min-height: 0;
 }
+
+/* Inline, the assistant fills the box its parent gives it with the conversation */
+animated-fab[presentation='inline'] {
+    display: flex;
+    flex-direction: column;
+}
+
+.fc-chat-assistant-inline {
+    flex: 1;
+    display: flex;
+    min-width: 0;
+    min-height: 0;
+}
+
+.fc-chat-assistant-inline[hidden] {
+    display: none;
+}
+
+.fc-chat-assistant-inline > .fc-chat-assistant-container {
+    flex: 1;
+}

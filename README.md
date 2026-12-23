@@ -182,6 +182,21 @@ chatAssistant.setMaximized(true);
 chatAssistant.addMaximizedChangedListener(ev -> updateButton(ev.isMaximized()));
 ```
 
+### Showing the conversation inline
+
+Instead of a floating window opened from the FAB, the conversation can show in the assistant's own
+box, where the page lays it out, such as a side panel. The FAB is not shown; the page opens and
+closes the conversation, and hears when the user closes it:
+
+```java
+chatAssistant.setPresentation(ChatPresentation.INLINE);
+chatAssistant.setSizeFull();
+sidePanel.add(chatAssistant);
+
+helpButton.addClickListener(ev -> chatAssistant.setOpened(!chatAssistant.isOpened()));
+chatAssistant.addOpenedChangeListener(ev -> sidePanel.setVisible(ev.isOpened()));
+```
+
 ### Styling the window
 
 The window's resize handles are thin strips along its edges that take the pointer only while they

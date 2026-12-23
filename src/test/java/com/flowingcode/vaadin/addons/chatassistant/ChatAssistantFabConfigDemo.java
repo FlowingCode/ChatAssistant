@@ -19,6 +19,7 @@
  */
 package com.flowingcode.vaadin.addons.chatassistant;
 
+import com.flowingcode.vaadin.addons.chatassistant.model.ChatPresentation;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabAction;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
@@ -127,6 +128,20 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
             "Toggle maximized",
             ev -> {
               chatAssistant.setMaximized(!chatAssistant.isMaximized());
+              chatAssistant.open();
+            });
+    // Or in the page, inline, where the layout puts it, as a side panel would
+    Button inline =
+        new Button(
+            "Toggle inline",
+            ev -> {
+              boolean toInline = chatAssistant.getPresentation() == ChatPresentation.FLOATING;
+              chatAssistant.setPresentation(
+                  toInline ? ChatPresentation.INLINE : ChatPresentation.FLOATING);
+              chatAssistant.setWidth(toInline ? "100%" : null);
+              chatAssistant.setHeight(toInline ? "400px" : null);
+              // This layout would otherwise shrink it to fit the page
+              chatAssistant.getStyle().setFlexShrink(toInline ? "0" : null);
               chatAssistant.open();
             });
     Button grip =
@@ -266,7 +281,7 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
     add(
         section("Size variants", small, large, defaultSize),
         section("Color variants", success, error, contrast, clearColors),
-        section("Behavior", movable, resizable, indicators, grip, hover, maximize),
+        section("Behavior", movable, resizable, indicators, grip, hover, maximize, inline),
         section("Message", greet, reply),
         section("Actions", actions, noActions),
         section("Window content", showHome, showChat, noPadding, showDetails),

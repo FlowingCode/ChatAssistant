@@ -28,6 +28,7 @@ import static org.junit.Assert.assertTrue;
 
 import com.flowingcode.vaadin.addons.chatassistant.ChatAssistant.FabMessageClosedEvent;
 import com.flowingcode.vaadin.addons.chatassistant.model.ChatAssistantMode;
+import com.flowingcode.vaadin.addons.chatassistant.model.ChatPresentation;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabAction;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabMessage;
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
@@ -866,5 +867,63 @@ public class ChatAssistantLogicTest {
     assertTrue(chat.isMaximized());
     assertEquals(dialogOf(chat), chat.container.getParent().orElse(null));
     assertTrue(dialogOf(chat).isOpened());
+  }
+
+  // presentation -------------------------------------------------------------
+
+  @Test
+  public void inline_showsTheConversationInTheAssistantWithoutTheFab() {
+    final ChatAssistant<Message> chat = attachedChatAssistant();
+    final List<Boolean> openings = new ArrayList<>();
+    chat.addOpenedChangeListener(ev -> openings.add(ev.isOpened()));
+
+    chat.setPresentation(ChatPresentation.INLINE);
+    chat.open();
+
+    assertTrue(chat.isOpened());
+    assertFalse(chat.fabWrapper.isVisible());
+    final Component host = chat.container.getParent().orElseThrow();
+    assertEquals(chat, host.getParent().orElse(null));
+    assertTrue(host.isVisible());
+    assertFalse(chat.chatWindow.isOpened());
+    assertEquals("inline", chat.getElement().getAttribute("presentation"));
+
+    chat.close();
+
+    assertFalse(chat.isOpened());
+    assertFalse(host.isVisible());
+    assertEquals(List.of(true, false), openings);
+  }
+
+  /** The conversation moves between surfaces open, without telling listeners it closed */
+  @Test
+  public void presentation_carriesTheOpenStateOverSilently() {
+    final ChatAssistant<Message> chat = attachedChatAssistant();
+    chat.open();
+    final List<Boolean> openings = new ArrayList<>();
+    chat.addOpenedChangeListener(ev -> openings.add(ev.isOpened()));
+
+    chat.setPresentation(ChatPresentation.INLINE);
+    chat.setMaximized(true);
+    chat.setMode(ChatAssistantMode.MOBILE);
+    chat.setPresentation(ChatPresentation.FLOATING);
+
+    assertTrue(chat.isOpened());
+    assertEquals(dialogOf(chat), chat.container.getParent().orElse(null));
+    assertTrue(chat.fabWrapper.isVisible());
+    assertTrue(openings.isEmpty());
+  }
+
+  @Test
+  public void inline_aShortcutShowsAndHidesTheConversationRatherThanAMenu() {
+    final ChatAssistant<Message> chat = attachedChatAssistant();
+    chat.setFabActions(List.of(FabAction.builder().text("Ask").build()));
+    chat.setPresentation(ChatPresentation.INLINE);
+
+    chat.onClick();
+    assertTrue(chat.isOpened());
+    assertFalse(chat.isFabMenuOpened());
+    chat.onClick();
+    assertFalse(chat.isOpened());
   }
 }
