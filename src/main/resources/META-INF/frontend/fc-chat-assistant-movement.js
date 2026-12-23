@@ -231,9 +231,10 @@ function fcChatAssistantIsOpenShortcut(root, e) {
 window.fcChatAssistantShortcut = (root) => {
     root.__fcShortcutOff?.();
     const handler = (e) => {
-        // Inline, the FAB is hidden and the conversation shows where the page put the assistant
+        // Inline there is no FAB, and the page shows the conversation once it opens, as it
+        // hears from the opened change
         const shown = root.getAttribute('presentation') === 'inline'
-            ? root.checkVisibility() : root.__fcFab?.checkVisibility();
+            || root.__fcFab?.checkVisibility();
         if (fcChatAssistantIsOpenShortcut(root, e) && !root.hidden && shown) {
             e.preventDefault();
             root.$server?.onClick();
