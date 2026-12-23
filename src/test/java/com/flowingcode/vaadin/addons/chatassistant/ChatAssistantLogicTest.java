@@ -28,8 +28,10 @@ import static org.junit.Assert.assertTrue;
 
 import com.flowingcode.vaadin.addons.chatassistant.model.FabVariant;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.ButtonVariant;
 import java.time.Duration;
+import org.junit.After;
 import org.junit.Test;
 
 /**
@@ -228,5 +230,46 @@ public class ChatAssistantLogicTest {
         () -> chat.setFabPositionMemory(Duration.ofSeconds(Long.MAX_VALUE)));
     assertEquals(Duration.ofMinutes(2), chat.getFabPositionMemory());
     assertEquals("120000", chat.fab.getElement().getAttribute("position-memory"));
+  }
+
+  // visibility ---------------------------------------------------------------
+
+  /** Attaching keeps the assistant hidden if its caller hid it, as a layout does on some views */
+  @Test
+  public void attachingKeepsAnAssistantItsCallerHid() {
+    final UI ui = currentUI();
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.setVisible(false);
+
+    ui.add(chat);
+
+    assertFalse(chat.isVisible());
+  }
+
+  /** A second instance is hidden while it is one, and shown once it is the only one */
+  @Test
+  public void aSecondInstanceIsShownOnceItIsTheOnlyOne() {
+    final UI ui = currentUI();
+    final ChatAssistant<Message> first = newChatAssistant();
+    final ChatAssistant<Message> second = newChatAssistant();
+    ui.add(first, second);
+    assertTrue(first.isVisible());
+    assertFalse(second.isVisible());
+
+    ui.remove(first, second);
+    ui.add(second);
+
+    assertTrue(second.isVisible());
+  }
+
+  private static UI currentUI() {
+    final UI ui = new UI();
+    UI.setCurrent(ui);
+    return ui;
+  }
+
+  @After
+  public void clearCurrentUI() {
+    UI.setCurrent(null);
   }
 }

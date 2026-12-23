@@ -487,6 +487,15 @@ public class ChatAssistant<T extends Message> extends Div {
     }
   }
 
+  // Whether attaching hid this instance because another one was in the UI
+  private boolean hiddenAsDuplicate;
+
+  @Override
+  public void setVisible(boolean visible) {
+    hiddenAsDuplicate = false;
+    super.setVisible(visible);
+  }
+
   @Override
   protected void onAttach(AttachEvent attachEvent) {
     super.onAttach(attachEvent);
@@ -497,10 +506,15 @@ public class ChatAssistant<T extends Message> extends Div {
       LOGGER.warn(
           "Another ChatAssistant is already attached to this UI; only one is supported per UI."
               + " This instance will stay inactive and hidden.");
-      setVisible(false);
+      hiddenAsDuplicate = isVisible();
+      super.setVisible(false);
       return;
     }
-    setVisible(true);
+    // Shown again only if it was hidden as a second instance, not if its caller hid it
+    if (hiddenAsDuplicate) {
+      hiddenAsDuplicate = false;
+      super.setVisible(true);
+    }
     ComponentUtil.setData(ui, UI_INSTANCE_KEY, this);
     addComponentRefreshedListener(
         "fc-chat-assistant-drag-listener",
