@@ -1423,9 +1423,19 @@ public class ChatAssistant<T extends Message> extends Div {
   }
 
   private void setInlineOpened(boolean opened) {
-    inlineOpened = opened;
-    inlineHost.setVisible(opened);
+    showInline(opened);
     fireOpenedChange(false);
+  }
+
+  // Shows or hides the inline surface, which lays the conversation out anew each time it shows, as
+  // the popover and the dialog do when they open
+  private void showInline(boolean shown) {
+    final boolean showing = shown && !inlineOpened;
+    inlineOpened = shown;
+    inlineHost.setVisible(shown);
+    if (showing) {
+      screenSizeListeners.keySet().forEach(this::applyScreenSizeListener);
+    }
   }
 
   // Tells listeners about a change of the opened state, once a move between surfaces has settled
@@ -1436,10 +1446,6 @@ public class ChatAssistant<T extends Message> extends Div {
     final boolean opened = isOpened();
     if (opened != notifiedOpened) {
       notifiedOpened = opened;
-      if (opened) {
-        // Each surface lays the conversation out anew, so listeners get the size it has there
-        screenSizeListeners.keySet().forEach(this::applyScreenSizeListener);
-      }
       fireEvent(new OpenedChangeEvent(this, fromClient, opened));
     }
   }
@@ -1561,16 +1567,12 @@ public class ChatAssistant<T extends Message> extends Div {
         mobileChatWindow.close();
       }
       if (target != Surface.INLINE) {
-        inlineOpened = false;
-        inlineHost.setVisible(false);
+        showInline(false);
       }
       if (wasOpened && !isOpened()) {
         switch (target) {
           case DIALOG -> mobileChatWindow.open();
-          case INLINE -> {
-            inlineOpened = true;
-            inlineHost.setVisible(true);
-          }
+          case INLINE -> showInline(true);
           default -> chatWindow.open();
         }
       }

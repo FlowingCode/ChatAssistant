@@ -43,6 +43,10 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.html.Div;
+import com.vaadin.flow.component.internal.UIInternals;
+import com.vaadin.flow.function.DeploymentConfiguration;
+import com.vaadin.flow.server.VaadinSession;
+import java.lang.reflect.Proxy;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -870,6 +874,64 @@ public class ChatAssistantLogicTest {
   }
 
   // presentation -------------------------------------------------------------
+
+  // A session that holds its lock, of a configuration in production mode, which Vaadin 25 reads as
+  // components attach to it
+  private static VaadinSession lockedSession() {
+    final DeploymentConfiguration production = (DeploymentConfiguration) Proxy.newProxyInstance(
+        DeploymentConfiguration.class.getClassLoader(),
+        new Class<?>[] {DeploymentConfiguration.class},
+        (proxy, method, args) -> {
+          final Class<?> type = method.getReturnType();
+          if (type == boolean.class) {
+            return method.getName().equals("isProductionMode");
+          }
+          return type.isPrimitive() && type != void.class ? 0 : null;
+        });
+    return new VaadinSession(null) {
+      @Override
+      public boolean hasLock() {
+        return true;
+      }
+
+      @Override
+      public DeploymentConfiguration getConfiguration() {
+        return production;
+      }
+    };
+  }
+
+  // The size observers registered anew in the browser, each delivering the size it finds
+  private static long sizeObservations(ChatAssistant<Message> chat) {
+    final UIInternals internals = chat.getUI().orElseThrow().getInternals();
+    internals.getStateTree().runExecutionsBeforeClientResponse();
+    return internals.dumpPendingJavaScriptInvocations().stream()
+        .filter(js -> js.getInvocation().getExpression().contains("fcChatAssistantScreenSize("))
+        .count();
+  }
+
+  @Test
+  public void eachOpeningDeliversTheWindowSizeOnce() {
+    final ChatAssistant<Message> chat = attachedChatAssistant();
+    // Running what waits for the response takes the session's lock
+    chat.getUI().orElseThrow().getInternals().setSession(lockedSession());
+    chat.addScreenSizeListener(500, null, ev -> {});
+    chat.setMaximized(true);
+    sizeObservations(chat);
+
+    chat.open();
+    assertEquals(1, sizeObservations(chat));
+
+    chat.setPresentation(ChatPresentation.INLINE);
+    assertEquals(1, sizeObservations(chat));
+
+    chat.open();
+    assertEquals(0, sizeObservations(chat));
+
+    chat.close();
+    chat.open();
+    assertEquals(1, sizeObservations(chat));
+  }
 
   @Test
   public void inline_showsTheConversationInTheAssistantWithoutTheFab() {
