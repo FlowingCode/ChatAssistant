@@ -39,6 +39,8 @@ import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ComponentUtil;
 import com.vaadin.flow.component.HasElement;
+import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.KeyModifier;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.dialog.Dialog;
@@ -197,6 +199,52 @@ public class ChatAssistantLogicTest {
     // Turning off movable makes it non-draggable regardless of anchoring.
     ca.setFabMovable(false);
     assertFalse(ca.isFabMovable());
+  }
+
+  // openShortcut -------------------------------------------------------------
+
+  @Test
+  public void openShortcut_isOffByDefault() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    assertFalse(chat.fab.getElement().hasAttribute("open-shortcut"));
+    assertFalse(chat.fab.getElement().hasAttribute("aria-keyshortcuts"));
+  }
+
+  @Test
+  public void openShortcut_isSentToTheClientAndToldToAssistiveTechnology() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.setOpenShortcut(Key.KEY_K, KeyModifier.SHIFT, KeyModifier.ALT);
+    assertEquals(
+        "{\"keys\":[\"KeyK\"],\"modifiers\":[\"Alt\",\"Shift\"]}",
+        chat.fab.getElement().getAttribute("open-shortcut"));
+    assertEquals("Alt+Shift+K", chat.fab.getElement().getAttribute("aria-keyshortcuts"));
+  }
+
+  @Test
+  public void openShortcut_escapesTheKeys() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.setOpenShortcut(Key.of("\"", "\\"), KeyModifier.CONTROL);
+    assertEquals(
+        "{\"keys\":[\"\\\"\",\"\\\\\"],\"modifiers\":[\"Control\"]}",
+        chat.fab.getElement().getAttribute("open-shortcut"));
+  }
+
+  @Test
+  public void openShortcut_nullKeyRemovesIt() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    chat.setOpenShortcut(Key.SPACE, KeyModifier.CONTROL);
+    assertEquals("Control+Space", chat.fab.getElement().getAttribute("aria-keyshortcuts"));
+    chat.setOpenShortcut(null);
+    assertFalse(chat.fab.getElement().hasAttribute("open-shortcut"));
+    assertFalse(chat.fab.getElement().hasAttribute("aria-keyshortcuts"));
+  }
+
+  @Test
+  public void openShortcut_rejectsOtherModifiers() {
+    final ChatAssistant<Message> chat = newChatAssistant();
+    assertThrows(
+        IllegalArgumentException.class,
+        () -> chat.setOpenShortcut(Key.KEY_K, KeyModifier.ALT_GRAPH));
   }
 
   // fabPositionMemory --------------------------------------------------------

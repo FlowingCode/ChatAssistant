@@ -206,6 +206,24 @@ function fcChatAssistantPositionMemory(root, fab) {
     };
 }
 
+// Whether a key press is the FAB's open shortcut: its key, by place or by value, with exactly its
+// modifiers
+function fcChatAssistantIsOpenShortcut(fab, e) {
+    if (e.repeat || e.defaultPrevented || !fab.hasAttribute('open-shortcut')) {
+        return false;
+    }
+    let shortcut;
+    try {
+        shortcut = JSON.parse(fab.getAttribute('open-shortcut'));
+    } catch (error) {
+        return false;
+    }
+    const pressed = { Control: e.ctrlKey, Alt: e.altKey, Shift: e.shiftKey, Meta: e.metaKey };
+    return Array.isArray(shortcut?.keys) && Array.isArray(shortcut.modifiers)
+        && (shortcut.keys.includes(e.code) || shortcut.keys.includes(e.key))
+        && Object.entries(pressed).every(([name, down]) => down === shortcut.modifiers.includes(name));
+}
+
 window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, positionRaw) => {
     // Prevent duplicate initialization
     const guard = `__fcChatAssistantMovement`;
@@ -249,6 +267,13 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
     window.addEventListener("resize", resizeHandler);
     const pageHideHandler = () => memory.touch();
     window.addEventListener("pagehide", pageHideHandler);
+    const shortcutHandler = (e) => {
+        if (fcChatAssistantIsOpenShortcut(fab, e) && !root.hidden && fab.checkVisibility()) {
+            e.preventDefault();
+            root.$server?.onClick();
+        }
+    };
+    window.addEventListener("keydown", shortcutHandler);
 
     // Hiding the host would not hide a wrapper lifted into <body>, so it goes back home meanwhile
     item.__fcRoot = root;
@@ -258,6 +283,7 @@ window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, po
 
     (root.__fcCleanups = root.__fcCleanups || []).push(() => {
         window.removeEventListener("resize", resizeHandler);
+        window.removeEventListener("keydown", shortcutHandler);
         window.removeEventListener("pagehide", pageHideHandler);
         visibilityObserver.disconnect();
         window.fcChatAssistantMobileModeOff?.(root);

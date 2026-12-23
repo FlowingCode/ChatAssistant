@@ -30,6 +30,8 @@ import com.flowingcode.vaadin.addons.chatassistant.model.ResizeIndicatorStyle;
 import com.flowingcode.vaadin.addons.chatassistant.model.WindowVariant;
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.ClientCallable;
+import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.KeyModifier;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.ComponentEvent;
 import com.vaadin.flow.component.ComponentEventListener;
@@ -59,6 +61,7 @@ import com.vaadin.flow.component.virtuallist.VirtualList;
 import com.vaadin.flow.data.provider.DataProvider;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
 import com.vaadin.flow.data.renderer.Renderer;
+import com.vaadin.flow.dom.Element;
 import com.vaadin.flow.dom.Style;
 import com.vaadin.flow.dom.Style.AlignItems;
 import com.vaadin.flow.dom.Style.AlignSelf;
@@ -75,6 +78,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -170,6 +174,9 @@ public class ChatAssistant<T extends Message> extends Div {
   private static final int DEFAULT_FAB_SMALL_SIZE = 50;
   private static final int DEFAULT_FAB_LARGE_SIZE = 72;
   private static final int DEFAULT_MOBILE_BREAKPOINT = 768;
+  // The modifiers an open shortcut can hold, in the order assistive technology is told them
+  private static final List<KeyModifier> SHORTCUT_MODIFIERS =
+      List.of(KeyModifier.CONTROL, KeyModifier.ALT, KeyModifier.SHIFT, KeyModifier.META);
   private static final String DEFAULT_POPOVER_TAG = "fc-chat-assistant-popover";
   private static final String DEFAULT_DIALOG_TAG = "fc-chat-assistant-dialog";
   private static final String DEFAULT_FAB_CLASS = "fc-chat-assistant-fab";
@@ -1899,6 +1906,81 @@ public class ChatAssistant<T extends Message> extends Div {
    */
   public FabPosition getFabPosition() {
     return fabPosition;
+  }
+
+  /**
+   * Opens and closes the chat window with a key combination pressed anywhere on the page, as a
+   * click on the FAB does: while the FAB offers a menu of actions, the combination opens the menu
+   * instead. The combination matches when the key and exactly the given modifiers are pressed,
+   * and does nothing while the assistant is hidden. The FAB tells assistive technology about it.
+   *
+   * <p>There is no shortcut by default. Choose a combination that neither the browser nor the page
+   * uses; a letter with {@link KeyModifier#ALT} and {@link KeyModifier#SHIFT} is usually free. A
+   * letter is matched by its place on the keyboard, so the combination also works where the
+   * modifiers change the character a key types.
+   *
+   * @since 5.3.0
+   * @param key the key of the combination, or {@code null} for no shortcut
+   * @param modifiers the modifiers of the combination: {@link KeyModifier#ALT}, {@link
+   *     KeyModifier#CONTROL}, {@link KeyModifier#SHIFT} or {@link KeyModifier#META}
+   * @throws IllegalArgumentException if a modifier is not one of those
+   */
+  public void setOpenShortcut(final Key key, final KeyModifier... modifiers) {
+    final Element element = fab.getElement();
+    if (key == null) {
+      element.removeAttribute("open-shortcut");
+      element.removeAttribute("aria-keyshortcuts");
+      return;
+    }
+    final List<KeyModifier> given = Arrays.asList(modifiers);
+    given.stream()
+        .filter(modifier -> !SHORTCUT_MODIFIERS.contains(modifier))
+        .findAny()
+        .ifPresent(
+            modifier -> {
+              throw new IllegalArgumentException("Unsupported modifier: " + modifier);
+            });
+    final List<String> names =
+        SHORTCUT_MODIFIERS.stream()
+            .filter(given::contains)
+            .map(modifier -> modifier.getKeys().get(0))
+            .collect(Collectors.toList());
+    element.setAttribute(
+        "open-shortcut",
+        "{\"keys\":" + toJsonArray(key.getKeys()) + ",\"modifiers\":" + toJsonArray(names) + "}");
+    final List<String> combination = new ArrayList<>(names);
+    combination.add(describeKey(key.getKeys().get(0)));
+    element.setAttribute("aria-keyshortcuts", String.join("+", combination));
+  }
+
+  // A key as aria-keyshortcuts names it, which is the character for a letter or a digit
+  private static String describeKey(final String key) {
+    if (key.matches("Key[A-Z]")) {
+      return key.substring(3);
+    }
+    if (key.matches("Digit[0-9]")) {
+      return key.substring(5);
+    }
+    return " ".equals(key) ? "Space" : key;
+  }
+
+  private static String toJsonArray(final Collection<String> values) {
+    return values.stream()
+        .map(
+            value -> {
+              final StringBuilder quoted = new StringBuilder("\"");
+              for (final char c : value.toCharArray()) {
+                if (c == '"' || c == '\\') {
+                  quoted.append('\\').append(c);
+                } else if (c < 0x20) {
+                  quoted.append(String.format("\\u%04x", (int) c));
+                } else {
+                  quoted.append(c);
+                }
+              }
+              return quoted.append('"').toString();
+            })
+        .collect(Collectors.joining(",", "[", "]"));
   }
 
   /**

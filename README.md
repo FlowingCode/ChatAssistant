@@ -215,6 +215,15 @@ The handles and the indicators can be restyled with the custom properties
 `--fc-chat-assistant-resize-indicator-color`, `--fc-chat-assistant-resize-indicator-size` and
 `--fc-chat-assistant-resize-indicator-thickness`.
 
+### Opening with the keyboard
+
+A key combination can open and close the window from anywhere on the page, as a click on the FAB
+does:
+
+```java
+chatAssistant.setOpenShortcut(Key.KEY_K, KeyModifier.ALT, KeyModifier.SHIFT);
+```
+
 ### Showing something else in the window
 
 The window can show another component in place of the conversation, such as a home page with the
