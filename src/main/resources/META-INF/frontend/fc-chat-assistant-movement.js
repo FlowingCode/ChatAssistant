@@ -251,36 +251,74 @@ window.fcChatAssistantShortcut = (root) => {
     (root.__fcCleanups = root.__fcCleanups || []).push(off);
 };
 
-// Puts the unread count in front of the page's title while the host asks for it and is visible,
-// and again in front of any title the page sets meanwhile. Returns what stops it.
+// Puts the unread count in front of the page's title while the host asks for it and is visible.
+// Returns what stops it.
 function fcChatAssistantTitleCount(root) {
-    // What this assistant put in front of the title, taken off before putting the next one
-    let prefix = '';
-    const apply = () => {
-        const count = root.hasAttribute('unread-in-title') && !root.hidden
-            ? Number.parseInt(root.getAttribute('unread'), 10) || 0 : 0;
-        const title = document.title;
-        const base = prefix && title.startsWith(prefix) ? title.slice(prefix.length) : title;
-        prefix = count > 0 ? `(${count}) ` : '';
-        if (title !== prefix + base) {
-            document.title = prefix + base;
-        }
-    };
-    const rootObserver = new MutationObserver(apply);
+    const titles = fcChatAssistantTitles();
+    titles.add(root);
+    const rootObserver = new MutationObserver(titles.update);
     rootObserver.observe(root, { attributes: true, attributeFilter: ['unread', 'unread-in-title', 'hidden'] });
-    // Setting the title replaces the text of the title element, or adds the element
-    const titleObserver = new MutationObserver(apply);
-    titleObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
-    apply();
     return () => {
         rootObserver.disconnect();
-        titleObserver.disconnect();
-        const title = document.title;
-        if (prefix && title.startsWith(prefix)) {
-            document.title = title.slice(prefix.length);
-        }
-        prefix = '';
+        titles.remove(root);
     };
+}
+
+// The one keeper of the page's title for every assistant in the document, which shows the sum of
+// their counts, so that their counts do not pile up in front of each other.
+function fcChatAssistantTitles() {
+    if (window.__fcChatAssistantTitles) {
+        return window.__fcChatAssistantTitles;
+    }
+    const roots = new Set();
+    // The page's own title and the one written over it, while a count shows
+    let base = null;
+    let written = null;
+    let titleObserver = null;
+    const count = () => [...roots].reduce((sum, root) => sum
+        + (root.hasAttribute('unread-in-title') && !root.hidden
+            ? Number.parseInt(root.getAttribute('unread'), 10) || 0 : 0), 0);
+    const update = () => {
+        const title = document.title;
+        // A title other than the one written is the page's own
+        if (title !== written) {
+            base = title;
+        }
+        const unread = count();
+        if (unread > 0) {
+            const next = base ? `(${unread}) ${base}` : `(${unread})`;
+            if (title !== next) {
+                document.title = next;
+            }
+            // Read back, as the browser trims and collapses the spaces of a title
+            written = document.title;
+            if (!titleObserver) {
+                // Setting the title replaces the text of the title element, or adds the element
+                titleObserver = new MutationObserver(update);
+                titleObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
+            }
+        } else {
+            if (written !== null && title === written) {
+                document.title = base;
+            }
+            base = null;
+            written = null;
+            titleObserver?.disconnect();
+            titleObserver = null;
+        }
+    };
+    window.__fcChatAssistantTitles = {
+        add(root) {
+            roots.add(root);
+            update();
+        },
+        remove(root) {
+            roots.delete(root);
+            update();
+        },
+        update,
+    };
+    return window.__fcChatAssistantTitles;
 }
 
 window.fcChatAssistantMovement = (root, item, fab, marginRaw, sensitivityRaw, positionRaw) => {
