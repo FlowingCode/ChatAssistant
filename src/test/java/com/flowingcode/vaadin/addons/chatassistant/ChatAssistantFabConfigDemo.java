@@ -32,16 +32,16 @@ import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.KeyModifier;
 import com.vaadin.flow.component.avatar.Avatar;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.html.Div;
 import com.vaadin.flow.component.html.H3;
 import com.vaadin.flow.component.html.Paragraph;
-import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.SvgIcon;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import java.time.Duration;
@@ -61,109 +61,82 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
     ChatAssistant<Message> chatAssistant =
         ChatAssistant.<Message>builder().fabIcon(icon).width("400px").height("400px").build();
 
-    // Size variants resize the FAB (and its icon): SMALL (50px) and LARGE (72px); removing the
-    // active one restores the default (60px). Only one size is active at a time.
-    Button small = new Button("Small", ev -> chatAssistant.addFabThemeVariants(FabVariant.SMALL));
-    Button large = new Button("Large", ev -> chatAssistant.addFabThemeVariants(FabVariant.LARGE));
-    Button defaultSize =
-        new Button(
-            "Default size",
-            ev -> chatAssistant.removeFabThemeVariants(FabVariant.SMALL, FabVariant.LARGE));
+    // Size variants resize the FAB (and its icon): SMALL (50px) and LARGE (72px); without either,
+    // it has the default size (60px). Only one size is active at a time.
+    RadioButtonGroup<String> size = new RadioButtonGroup<>("Size", "Small", "Default", "Large");
+    size.setValue("Default");
+    size.addValueChangeListener(
+        ev -> {
+          chatAssistant.removeFabThemeVariants(FabVariant.SMALL, FabVariant.LARGE);
+          switch (ev.getValue()) {
+            case "Small" -> chatAssistant.addFabThemeVariants(FabVariant.SMALL);
+            case "Large" -> chatAssistant.addFabThemeVariants(FabVariant.LARGE);
+            default -> {}
+          }
+        });
 
-    // Color variants accumulate, so replace the other colors before applying the chosen one; this
-    // keeps the FAB showing exactly the selected color.
-    Button success =
-        new Button(
-            "Success",
-            ev -> {
-              chatAssistant.removeFabThemeVariants(FabVariant.ERROR, FabVariant.LUMO_CONTRAST);
-              chatAssistant.addFabThemeVariants(FabVariant.SUCCESS);
-            });
-    Button error =
-        new Button(
-            "Error",
-            ev -> {
-              chatAssistant.removeFabThemeVariants(FabVariant.SUCCESS, FabVariant.LUMO_CONTRAST);
-              chatAssistant.addFabThemeVariants(FabVariant.ERROR);
-            });
-    Button contrast =
-        new Button(
-            "Contrast",
-            ev -> {
-              chatAssistant.removeFabThemeVariants(FabVariant.SUCCESS, FabVariant.ERROR);
-              chatAssistant.addFabThemeVariants(FabVariant.LUMO_CONTRAST);
-            });
-    Button clearColors =
-        new Button(
-            "Clear colors",
-            ev ->
-                chatAssistant.removeFabThemeVariants(
-                    FabVariant.SUCCESS, FabVariant.ERROR, FabVariant.LUMO_CONTRAST));
+    // Color variants accumulate, so the other colors are removed before applying the chosen one;
+    // this keeps the FAB showing exactly the selected color.
+    RadioButtonGroup<String> color =
+        new RadioButtonGroup<>("Color", "Primary", "Success", "Error", "Contrast");
+    color.setValue("Primary");
+    color.addValueChangeListener(
+        ev -> {
+          chatAssistant.removeFabThemeVariants(
+              FabVariant.SUCCESS, FabVariant.ERROR, FabVariant.LUMO_CONTRAST);
+          switch (ev.getValue()) {
+            case "Success" -> chatAssistant.addFabThemeVariants(FabVariant.SUCCESS);
+            case "Error" -> chatAssistant.addFabThemeVariants(FabVariant.ERROR);
+            case "Contrast" -> chatAssistant.addFabThemeVariants(FabVariant.LUMO_CONTRAST);
+            default -> {}
+          }
+        });
 
-    // Lock down or free up the FAB and the window, and toggle the resize direction hints. Each
-    // toggle shows a notification reporting the resulting state.
-    Button movable =
-        new Button(
-            "Toggle movable",
-            ev -> {
-              chatAssistant.setFabMovable(!chatAssistant.isFabMovable());
-              Notification.show("FAB movable: " + chatAssistant.isFabMovable());
-            });
-    Button resizable =
-        new Button(
-            "Toggle resizable",
-            ev -> {
-              chatAssistant.setWindowResizable(!chatAssistant.isWindowResizable());
-              Notification.show("Window resizable: " + chatAssistant.isWindowResizable());
-            });
-    Button indicators =
-        new Button(
-            "Toggle resize hints",
-            ev -> {
-              chatAssistant.setResizeIndicatorsVisible(!chatAssistant.isResizeIndicatorsVisible());
-              Notification.show(
-                  "Resize hints visible: " + chatAssistant.isResizeIndicatorsVisible());
-            });
+    // Lock down or free up the FAB and the window
+    Checkbox movable = new Checkbox("The FAB can be dragged", chatAssistant.isFabMovable());
+    movable.addValueChangeListener(ev -> chatAssistant.setFabMovable(ev.getValue()));
+    Checkbox resizable =
+        new Checkbox("The window can be resized", chatAssistant.isWindowResizable());
+    resizable.addValueChangeListener(ev -> chatAssistant.setWindowResizable(ev.getValue()));
 
-    Button maximize =
-        new Button(
-            "Toggle maximized",
-            ev -> {
-              chatAssistant.setMaximized(!chatAssistant.isMaximized());
-              chatAssistant.open();
-            });
-    // Or in the page, inline, where the layout puts it, as a side panel would
-    Button inline =
-        new Button(
-            "Toggle inline",
-            ev -> {
-              boolean toInline = chatAssistant.getPresentation() == ChatPresentation.FLOATING;
-              chatAssistant.setPresentation(
-                  toInline ? ChatPresentation.INLINE : ChatPresentation.FLOATING);
-              chatAssistant.setWidth(toInline ? "100%" : null);
-              chatAssistant.setHeight(toInline ? "400px" : null);
-              // This layout would otherwise shrink it to fit the page
-              chatAssistant.getStyle().setFlexShrink(toInline ? "0" : null);
-              chatAssistant.open();
-            });
-    Button grip =
-        new Button(
-            "Toggle grip hints",
-            ev -> {
-              chatAssistant.setResizeIndicatorStyle(
-                  chatAssistant.getResizeIndicatorStyle() == ResizeIndicatorStyle.GRIP
-                      ? ResizeIndicatorStyle.ARROW
-                      : ResizeIndicatorStyle.GRIP);
-              Notification.show("Resize hints: " + chatAssistant.getResizeIndicatorStyle());
-            });
-    Button hover =
-        new Button(
-            "Toggle hints on hover",
-            ev -> {
-              chatAssistant.setResizeIndicatorsOnHover(!chatAssistant.isResizeIndicatorsOnHover());
-              Notification.show(
-                  "Resize hints only on hover: " + chatAssistant.isResizeIndicatorsOnHover());
-            });
+    // Hints on the window's edges tell that it can be resized: arrows or grips, always or only
+    // while the pointer is on an edge
+    Checkbox indicators =
+        new Checkbox("Show resize hints", chatAssistant.isResizeIndicatorsVisible());
+    indicators.addValueChangeListener(
+        ev -> chatAssistant.setResizeIndicatorsVisible(ev.getValue()));
+    RadioButtonGroup<ResizeIndicatorStyle> grip =
+        new RadioButtonGroup<>("Hint style", ResizeIndicatorStyle.values());
+    grip.setValue(chatAssistant.getResizeIndicatorStyle());
+    grip.setItemLabelGenerator(style -> style == ResizeIndicatorStyle.GRIP ? "Grips" : "Arrows");
+    grip.addValueChangeListener(ev -> chatAssistant.setResizeIndicatorStyle(ev.getValue()));
+    Checkbox hover =
+        new Checkbox("Only while pointed at", chatAssistant.isResizeIndicatorsOnHover());
+    hover.addValueChangeListener(ev -> chatAssistant.setResizeIndicatorsOnHover(ev.getValue()));
+
+    // The window can cover the whole page; Escape brings it back, which the checkbox follows
+    Checkbox maximize = new Checkbox("Maximized", chatAssistant.isMaximized());
+    maximize.addValueChangeListener(
+        ev -> {
+          if (ev.isFromClient()) {
+            chatAssistant.setMaximized(ev.getValue());
+            chatAssistant.open();
+          }
+        });
+    chatAssistant.addMaximizedChangedListener(ev -> maximize.setValue(ev.isMaximized()));
+    // Or show in the page, inline, where the layout puts it, as a side panel would
+    Checkbox inline = new Checkbox("Inline, in the page", false);
+    inline.addValueChangeListener(
+        ev -> {
+          boolean toInline = ev.getValue();
+          chatAssistant.setPresentation(
+              toInline ? ChatPresentation.INLINE : ChatPresentation.FLOATING);
+          chatAssistant.setWidth(toInline ? "100%" : null);
+          chatAssistant.setHeight(toInline ? "400px" : null);
+          // This layout would otherwise shrink it to fit the page
+          chatAssistant.getStyle().setFlexShrink(toInline ? "0" : null);
+          chatAssistant.open();
+        });
 
     // A short message next to the FAB, which goes away after a while, when the user dismisses it
     // or when the chat window opens. Close the window first: no message is shown while it is open.
@@ -241,25 +214,21 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
         new Button("Start a conversation", ev -> chatAssistant.setWindowContent(null));
     startChat.getStyle().set("margin", "var(--lumo-space-l)");
     home.add(startChat);
-    Button noPadding =
-        new Button(
-            "Toggle window padding",
-            ev -> {
-              if (chatAssistant.hasWindowThemeVariant(WindowVariant.NO_PADDING)) {
-                chatAssistant.removeWindowThemeVariants(WindowVariant.NO_PADDING);
-              } else {
-                chatAssistant.addWindowThemeVariants(WindowVariant.NO_PADDING);
-              }
-            });
+    Checkbox noPadding = new Checkbox("Without the window's padding", false);
+    noPadding.addValueChangeListener(
+        ev -> {
+          if (ev.getValue()) {
+            chatAssistant.addWindowThemeVariants(WindowVariant.NO_PADDING);
+          } else {
+            chatAssistant.removeWindowThemeVariants(WindowVariant.NO_PADDING);
+          }
+        });
     // Or something else in place of the messages only, between the header and the footer
     Div details = new Div(new Paragraph("Details of what the conversation is about."));
     details.getStyle().set("padding", "var(--lumo-space-m)");
-    Button showDetails =
-        new Button(
-            "Toggle body",
-            ev ->
-                chatAssistant.setBodyComponent(
-                    chatAssistant.getBodyComponent().isPresent() ? null : details));
+    Checkbox showDetails = new Checkbox("Details in place of the messages", false);
+    showDetails.addValueChangeListener(
+        ev -> chatAssistant.setBodyComponent(ev.getValue() ? details : null));
     Button showHome =
         new Button(
             "Show a home page",
@@ -271,46 +240,34 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
         new Button("Show the conversation", ev -> chatAssistant.setWindowContent(null));
 
     // The size the user gives the window can outlive the page, in the browser's local storage
-    Button sizeMemory =
-        new Button(
-            "Toggle size memory",
-            ev -> {
-              chatAssistant.setWindowSizeMemory(
-                  chatAssistant.getWindowSizeMemory().isZero() ? Duration.ofDays(30) : Duration.ZERO);
-              Notification.show(
-                  chatAssistant.getWindowSizeMemory().isZero()
-                      ? "The window forgets its size on reload"
-                      : "Resize the window and reload: it keeps its size for 30 days");
-            });
+    Checkbox sizeMemory = new Checkbox("Remember the window's size for 30 days", false);
+    sizeMemory.setHelperText("Resize the window and reload the page");
+    sizeMemory.addValueChangeListener(
+        ev -> chatAssistant.setWindowSizeMemory(ev.getValue() ? Duration.ofDays(30) : Duration.ZERO));
     // A key combination opens and closes the window from anywhere on the page
-    boolean[] shortcut = {false};
-    Button openShortcut =
-        new Button(
-            "Toggle Alt+Shift+K",
-            ev -> {
-              shortcut[0] = !shortcut[0];
-              if (shortcut[0]) {
-                chatAssistant.setOpenShortcut(Key.KEY_K, KeyModifier.ALT, KeyModifier.SHIFT);
-              } else {
-                chatAssistant.setOpenShortcut(null);
-              }
-              Notification.show(
-                  shortcut[0] ? "Alt+Shift+K opens and closes the window" : "No shortcut");
-            });
+    Checkbox openShortcut = new Checkbox("Open and close with Alt+Shift+K", false);
+    openShortcut.setHelperText("Option+Shift+K on a Mac");
+    openShortcut.addValueChangeListener(
+        ev -> {
+          if (ev.getValue()) {
+            chatAssistant.setOpenShortcut(Key.KEY_K, KeyModifier.ALT, KeyModifier.SHIFT);
+          } else {
+            chatAssistant.setOpenShortcut(null);
+          }
+        });
     // The unread count can show in front of the page's title, so other tabs see it
-    Button titleCount =
-        new Button(
-            "Toggle unread count in the title",
-            ev -> {
-              boolean shown = !chatAssistant.isUnreadCountInTitle();
-              chatAssistant.setUnreadCountInTitle(shown);
-              chatAssistant.setUnreadMessages(shown ? 3 : 0);
-            });
+    Checkbox titleCount = new Checkbox("Unread count in the page's title", false);
+    titleCount.setHelperText("Marks 3 messages as unread");
+    titleCount.addValueChangeListener(
+        ev -> {
+          chatAssistant.setUnreadCountInTitle(ev.getValue());
+          chatAssistant.setUnreadMessages(ev.getValue() ? 3 : 0);
+        });
 
     // Seed the conversation and open the window so the styling and resize hints are visible.
     chatAssistant.sendMessage(
         Message.builder()
-            .content("Use the buttons to restyle the FAB.")
+            .content("Use the controls to try out the FAB and the window.")
             .messageTime(LocalDateTime.now())
             .name("Assistant")
             .avatar("chatbot.png")
@@ -318,26 +275,25 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
     chatAssistant.setOpened(true);
 
     add(
-        section("Size variants", small, large, defaultSize),
-        section("Color variants", success, error, contrast, clearColors),
-        section("Behavior", movable, resizable, indicators, grip, hover, maximize, inline),
-        section("Message", greet, reply),
-        section("Actions", actions, noActions),
-        section("Window content", showHome, showChat, noPadding, showDetails),
-        section("Page", sizeMemory, openShortcut, titleCount),
+        DemoSection.grid(
+            new DemoSection(VaadinIcon.PALETTE, "Floating button",
+                "Its size and color, as theme variants", size, color),
+            new DemoSection(VaadinIcon.ARROWS, "Moving and resizing",
+                "What the user can do with the FAB and the window", movable, resizable),
+            new DemoSection(VaadinIcon.EXPAND_SQUARE, "Resize hints",
+                "How the window tells that its edges can be dragged", indicators, grip, hover),
+            new DemoSection(VaadinIcon.LAPTOP, "Presentation",
+                "Over the whole page, or inline where the page lays it out", maximize, inline),
+            new DemoSection(VaadinIcon.COMMENT_ELLIPSIS, "Message next to the FAB",
+                "A greeting or the preview of a reply; close the window to see it", greet, reply),
+            new DemoSection(VaadinIcon.LIST_UL, "Menu of actions",
+                "Choices the FAB offers instead of opening the window", actions, noActions),
+            new DemoSection(VaadinIcon.BROWSER, "Window content",
+                "Something else in place of the conversation", showHome, showChat, noPadding,
+                showDetails),
+            new DemoSection(VaadinIcon.KEYBOARD, "Page integration",
+                "Remembering, reaching and announcing the chat", sizeMemory, openShortcut,
+                titleCount)),
         chatAssistant);
-  }
-
-  /** A titled group of buttons whose row wraps on narrow screens. */
-  private static VerticalLayout section(String title, Button... buttons) {
-    Span heading = new Span(title);
-
-    HorizontalLayout row = new HorizontalLayout(buttons);
-    row.getStyle().set("flex-wrap", "wrap");
-
-    VerticalLayout group = new VerticalLayout(heading, row);
-    group.setPadding(false);
-    group.setSpacing(false);
-    return group;
   }
 }

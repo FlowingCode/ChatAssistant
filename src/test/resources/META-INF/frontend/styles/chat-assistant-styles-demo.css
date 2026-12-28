@@ -26,3 +26,65 @@
   animated-fab.compact vaadin-message {
   	font-size: var(--lumo-font-size-xxs, var(--aura-font-size-xs, 0.75rem));
   }
+
+/* The cards that group the controls of each feature in the demos */
+.demo-sections {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+  gap: var(--lumo-space-m, 1rem);
+  width: 100%;
+}
+
+.demo-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--lumo-space-m, 1rem);
+  padding: var(--lumo-space-m, 1rem);
+  border: 1px solid var(--lumo-contrast-10pct, rgba(128, 128, 128, 0.2));
+  border-radius: var(--lumo-border-radius-l, 0.75rem);
+  background: var(--lumo-base-color, transparent);
+}
+
+.demo-section-header {
+  display: flex;
+  align-items: center;
+  gap: var(--lumo-space-s, 0.5rem);
+}
+
+.demo-section-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  color: var(--lumo-primary-text-color, currentColor);
+  background: var(--lumo-primary-color-10pct, rgba(0, 100, 255, 0.1));
+}
+
+.demo-section-icon vaadin-icon {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.demo-section-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.demo-section-title {
+  font-weight: 600;
+}
+
+.demo-section-subtitle {
+  font-size: var(--lumo-font-size-s, 0.875rem);
+  color: var(--lumo-secondary-text-color, inherit);
+}
+
+.demo-section-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--lumo-space-s, 0.5rem);
+}

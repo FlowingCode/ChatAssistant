@@ -19,16 +19,20 @@
  */
 package com.flowingcode.vaadin.addons.chatassistant;
 
+import com.flowingcode.vaadin.addons.chatassistant.ChatAssistant.ScreenSizeDirection;
 import com.flowingcode.vaadin.addons.chatassistant.model.ChatAssistantMode;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
 import com.flowingcode.vaadin.addons.demo.DemoSource;
 import com.flowingcode.vaadin.addons.demo.SourcePosition;
 import com.vaadin.flow.component.button.Button;
+import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.dependency.CssImport;
+import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.SvgIcon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.notification.Notification;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import java.time.LocalDateTime;
@@ -50,37 +54,46 @@ public class ChatAssistantModeDemo extends VerticalLayout {
     chatAssistant.setWindowWidth("400px");
     chatAssistant.setWindowHeight("400px");
 
+    // The mode the assistant is in, which the automatic switching changes as the viewport crosses
+    // the breakpoint; choosing one by hand only sticks while the switching is off
+    RadioButtonGroup<ChatAssistantMode> mode =
+        new RadioButtonGroup<>("Mode", ChatAssistantMode.values());
+    mode.setItemLabelGenerator(m -> m == ChatAssistantMode.MOBILE ? "Mobile" : "Desktop");
+    mode.setValue(chatAssistant.getMode());
+    mode.addValueChangeListener(
+        ev -> {
+          if (ev.isFromClient()) {
+            chatAssistant.setMode(ev.getValue());
+          }
+        });
     // React to every mode change, whether automatic or manual.
     chatAssistant.addModeChangedListener(
-        ev -> Notification.show("Switched to " + ev.getMode() + " mode"));
+        ev -> {
+          mode.setValue(ev.getMode());
+          Notification.show("Switched to " + ev.getMode() + " mode");
+        });
+
+    // Freeze or resume the automatic switching on the configured breakpoint.
+    Checkbox switching =
+        new Checkbox(
+            "Switch automatically below 768px", chatAssistant.isMobileModeSwitchingEnabled());
+    switching.addValueChangeListener(
+        ev -> chatAssistant.setMobileModeSwitchingEnabled(ev.getValue()));
 
     // React to the chat window's own size crossing a 500px width threshold (independent of the
     // viewport breakpoint above). Fires once on registration and then on every crossing.
+    Span width = new Span("Open the window to measure it");
     chatAssistant.addScreenSizeListener(
         500,
         null,
-        ev -> Notification.show("Chat window is now " + ev.getDirection() + " 500px wide"));
-
-    // Switch the mode manually (only sticks while auto-switching is disabled).
-    Button mobile = new Button("Set mobile", ev -> chatAssistant.setMode(ChatAssistantMode.MOBILE));
-    Button desktop =
-        new Button("Set desktop", ev -> chatAssistant.setMode(ChatAssistantMode.DESKTOP));
-
-    // Freeze/resume automatic switching on the configured breakpoint.
-    Button toggleSwitching =
-        new Button(
-            "Toggle auto switching",
-            ev -> {
-              chatAssistant.setMobileModeSwitchingEnabled(
-                  !chatAssistant.isMobileModeSwitchingEnabled());
-              Notification.show("Auto switching: " + chatAssistant.isMobileModeSwitchingEnabled());
-            });
+        ev ->
+            width.setText(
+                ev.getDirection() == ScreenSizeDirection.INCREASED
+                    ? "The window is 500px wide or more"
+                    : "The window is narrower than 500px"));
 
     // Move the FAB back to its configured corner after it has been dragged.
     Button reset = new Button("Reset FAB position", ev -> chatAssistant.resetFabPosition());
-
-    HorizontalLayout controls = new HorizontalLayout(mobile, desktop, toggleSwitching, reset);
-    controls.getStyle().set("flex-wrap", "wrap");
 
     // Seed the conversation with a greeting and open the window.
     chatAssistant.sendMessage(
@@ -92,6 +105,14 @@ public class ChatAssistantModeDemo extends VerticalLayout {
             .build());
     chatAssistant.setOpened(true);
 
-    add(controls, chatAssistant);
+    add(
+        DemoSection.grid(
+            new DemoSection(VaadinIcon.MOBILE, "Mode",
+                "Full screen on a phone, next to the FAB on a desktop", switching, mode),
+            new DemoSection(VaadinIcon.ARROWS_LONG_H, "Window width",
+                "Told whenever the window crosses 500px; resize it to see", width),
+            new DemoSection(VaadinIcon.LOCATION_ARROW, "FAB position",
+                "Drag the FAB around, then put it back in its corner", reset)),
+        chatAssistant);
   }
 }
