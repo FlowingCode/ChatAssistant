@@ -6,35 +6,49 @@
 
 # Chat Assistant Add-on
 
-Vaadin Add-on that displays a chat assistant in a floating window opened from a floating action
-button (FAB), built with Vaadin web components.
+A Vaadin Flow component for conversations: with an assistant, with a support team, or between the
+people of an application. It opens from a floating action button (FAB) into a resizable window,
+and can also be maximized over the page or laid out inline, inside a view of the application.
+
+The component handles the conversation's presentation and behavior; what is said in it, and who
+says it, remains under the application's control. Messages can be any subclass of `Message`,
+rendered with the default layout or with a renderer of your own.
 
 <p align="center">
   <img src="docs/chat-assistant.png" width="880"
-    alt="The chat window with its default look, a customized one with several participants, and the FAB showing a reply next to it">
+    alt="The chat window with its default look and with a customized one, and the FAB showing a reply next to it">
 </p>
 
 ## Features
 
-* Send messages from the user or programmatically, and listen for messages written by the user.
-* Toggle the chat window open/closed, or open it as a full-screen dialog on mobile.
-* Markdown rendering, lazy loading via a `DataProvider`, and streaming ("generative") answers.
-* Custom message renderers, header, footer and body, to make the window look like your app.
-* Customizable floating action button (FAB): icon, size, color (`FabVariant` theme variants),
-  corner position and margin, draggable or fixed, and viewport- or container-anchored placement.
-* A short message next to the FAB, like a speech bubble, such as a greeting or the preview of a
-  reply, with who sends it and what clicking it does.
-* A menu of actions offered from the FAB instead of opening the window.
-* Another component in the chat window in place of the conversation, such as a home page.
-* A maximized window over the whole page, or the conversation shown inline where the page lays
-  it out, such as a side panel.
-* Resizable chat window with drag handles along its edges, optional resize indicators, and
-  configurable initial size with min/max bounds, remembered across page loads if wanted.
-* A key combination that opens and closes the window from anywhere on the page.
-* The unread count on the FAB's badge, and in front of the page's title for other tabs.
-* Responsive desktop/mobile modes with optional breakpoint-based auto-switching, plus listeners for
-  mode changes and for the chat window crossing a size threshold.
-* A fluent `ChatAssistant.builder()` to configure everything declaratively.
+**Conversation**
+
+* Messages sent programmatically, and a listener for those the user writes.
+* Markdown content, answers streamed into a message as they are generated, and lazy loading of
+  long histories through a `DataProvider`.
+* Custom message renderers, header, footer and body, so the window can follow the application's
+  own design.
+
+**Floating button**
+
+* Icon, size and color variants, any corner of the viewport or of a container, and a position the
+  user can drag and the browser can remember.
+* A short message next to the button, such as a greeting or the preview of a reply, with its
+  sender, its time and an action of its own.
+* A menu of actions offered in place of opening the window directly.
+* An unread count on the button, optionally repeated in the page's title for other tabs.
+
+**Window**
+
+* Resizable from its edges and corners, within bounds, with optional resize indicators and a size
+  the browser can remember across visits.
+* Maximized over the whole page, or presented inline where the view lays it out.
+* Another component shown in place of the conversation or of its messages, such as a home page.
+* A keyboard shortcut that opens and closes it from anywhere on the page.
+* Desktop and mobile modes, switched automatically at a breakpoint, with listeners for the mode
+  and for the window's own width.
+
+Everything can be configured through `ChatAssistant.builder()` or changed later with its setters.
 
 ## Supported versions
 
@@ -118,21 +132,20 @@ Chat Assistant Add-on is written by Flowing Code S.A.
 
 ## Getting started
 
-`ChatAssistant<T extends Message>` renders a floating action button (FAB) that opens a chat window.
-Add it to any layout and send messages to it; it shows a FAB in the bottom-right corner by default.
+`ChatAssistant<T extends Message>` adds a floating action button (FAB) to the page that opens the
+chat window. Messages are sent to it programmatically, and the user's input arrives through a
+submit listener:
 
 ```java
 ChatAssistant<Message> chatAssistant = new ChatAssistant<>();
 add(chatAssistant);
 
-// Send a message programmatically (e.g. from the assistant).
 chatAssistant.sendMessage(Message.builder()
     .name("Assistant")
-    .content("Hello, I am here to assist you")
+    .content("Hello, how can I help you?")
     .messageTime(LocalDateTime.now())
     .build());
 
-// React to messages typed by the user.
 chatAssistant.setSubmitListener(ev ->
     chatAssistant.sendMessage(Message.builder()
         .name("User")
@@ -140,65 +153,196 @@ chatAssistant.setSubmitListener(ev ->
         .messageTime(LocalDateTime.now())
         .build()));
 
-// Open or close the window programmatically.
 chatAssistant.setOpened(true);
 ```
 
 ### Configuring with the builder
 
-Use `ChatAssistant.builder()` to configure the FAB and window declaratively:
+The builder sets up the button and the window in one place; each of its options also has a setter
+for changes at runtime:
 
 ```java
 ChatAssistant<Message> chatAssistant = ChatAssistant.<Message>builder()
-    .fabIcon(new SvgIcon("icons/my-icon.svg")) // custom FAB icon (defaults to a chatbot icon)
+    .fabIcon(new SvgIcon("icons/assistant.svg"))
     .defaultFabPosition(FabPosition.BOTTOM_LEFT)
-    .fabMovable(true)                           // allow dragging the FAB
-    .resizable(true)                            // allow resizing the window
-    .markdownEnabled(true)                      // render message content as Markdown
+    .fabMovable(true)
+    .resizable(true)
+    .markdownEnabled(true)
+    .width("400px")
+    .height("520px")
     .build();
 ```
 
-Everything in the builder also has a setter, so the FAB and window can be reconfigured at runtime.
+## The conversation
 
-### Styling the FAB
+### Streaming an answer
+
+A message can be sent while its answer is still being produced, showing a loading indicator, and
+then updated as the content arrives. Updates from another thread go through `UI.access`:
 
 ```java
-chatAssistant.setFabPosition(FabPosition.TOP_RIGHT); // move it (and set the reset corner)
-chatAssistant.addFabThemeVariants(FabVariant.LARGE);        // grow the FAB (FabVariant.SMALL/LARGE)
-chatAssistant.addFabThemeVariants(FabVariant.LUMO_CONTRAST); // recolor it (color variants)
-chatAssistant.setResizeIndicatorsVisible(true);     // show resize-direction hints
+Message answer = Message.builder().name("Assistant").loading(true).build();
+chatAssistant.sendMessage(answer);
+
+ui.access(() -> answer.setLoading(false));
+// for each chunk received
+ui.access(() -> {
+  answer.setContent(answer.getContent() + chunk);
+  chatAssistant.updateMessage(answer);
+});
 ```
 
-### Sizing the window
+`setWhoIsTyping("Ana is typing…")` shows who is writing, until `clearWhoIsTyping()`.
+
+### Long histories
+
+With a `DataProvider`, the window requests messages page by page as the user scrolls, instead of
+holding the whole conversation:
+
+```java
+chatAssistant.setDataProvider(DataProvider.fromCallbacks(
+    query -> repository.findPage(query.getOffset(), query.getLimit()),
+    query -> repository.count()));
+```
+
+### Rendering messages
+
+Messages are rendered with Vaadin's message layout, or with Markdown when it is enabled. A renderer
+of your own takes over completely, for instance to show bubbles, attachments or a subclass's extra
+fields:
+
+```java
+chatAssistant.setMessagesRenderer(new ComponentRenderer<>(message -> new MessageBubble(message)));
+```
+
+### Header, footer and body
+
+The header and the footer can be replaced, and the area between them, or the whole window, can show
+another component for a while. Hidden, the conversation keeps its state:
+
+```java
+chatAssistant.setHeaderComponent(titleBar);
+chatAssistant.setFooterComponent(composer);
+
+chatAssistant.setBodyComponent(details);  // in place of the messages
+chatAssistant.setBodyComponent(null);     // the messages again
+
+chatAssistant.setWindowContent(home);     // in place of the whole conversation
+chatAssistant.setWindowContent(null);
+```
+
+## The floating button
+
+### Position, size and color
+
+```java
+chatAssistant.setFabPosition(FabPosition.TOP_RIGHT);
+chatAssistant.addFabThemeVariants(FabVariant.LARGE);          // or SMALL
+chatAssistant.addFabThemeVariants(FabVariant.LUMO_CONTRAST);  // or SUCCESS, ERROR
+```
+
+By default the button is fixed to the viewport. Placed in a container instead, it stays within it
+and cannot be dragged:
+
+```java
+ChatAssistant<Message> chatAssistant = ChatAssistant.<Message>builder()
+    .fabAnchoredToViewport(false)
+    .build();
+```
+
+A button the user drags can keep its place across page loads, within the given time:
+
+```java
+chatAssistant.setFabPositionMemory(Duration.ofHours(8));
+```
+
+### A message next to the button
+
+A short message can appear next to the button while the window is closed, such as a greeting or
+the preview of a reply. It goes away after its duration, when dismissed, or when the window opens:
+
+```java
+chatAssistant.showFabMessage("Need help with this page?", Duration.ofSeconds(8));
+
+chatAssistant.showFabMessage(FabMessage.builder()
+    .text("Your order ships today.")
+    .avatar(new Avatar("Ana Pérez"))
+    .senderName("Ana Pérez")
+    .timeLabel("now")
+    .onClick(() -> openConversationWith("Ana Pérez"))
+    .build());
+
+chatAssistant.addFabMessageClosedListener(ev -> log(ev.getReason())); // TIMEOUT, DISMISSED, ...
+```
+
+### A menu of actions
+
+With actions, the button opens a menu instead of the window. An action without a click handler
+opens the window:
+
+<p align="center">
+  <img src="docs/fab-menu.png" width="320" alt="The FAB with a menu of four actions above it">
+</p>
+
+```java
+chatAssistant.setFabActions(List.of(
+    FabAction.builder()
+        .text("Ask the assistant")
+        .description("An answer right away")
+        .icon(VaadinIcon.MAGIC.create())
+        .build(),
+    FabAction.builder()
+        .text("Talk to support")
+        .description("Usually replies within an hour")
+        .icon(new Avatar("Ana Pérez"))
+        .onClick(this::openSupport)
+        .build()));
+```
+
+### Unread messages
+
+The button's badge shows the given count. The page's title can show it too, as in "(3) Inbox", so
+that it is visible from other tabs:
+
+```java
+chatAssistant.setUnreadMessages(3);
+chatAssistant.setUnreadCountInTitle(true);
+chatAssistant.setUnreadBadgeColors("var(--lumo-error-color)", "white");
+```
+
+## The window
+
+### Size
 
 ```java
 chatAssistant.setWindowWidth("400px");
-chatAssistant.setWindowHeight("500px");
-chatAssistant.setWindowMinWidth(300);   // bounds honored on open and while resizing
+chatAssistant.setWindowHeight("520px");
+chatAssistant.setWindowMinWidth(300);   // honored on opening and while resizing
 chatAssistant.setWindowMaxWidth(700);
 ```
 
-The window can also keep the size the user gave it across page loads, in the browser's local
-storage, for as long as the user comes back within the given time:
+The size the user gives the window can be kept across visits, in the browser's local storage:
 
 ```java
 chatAssistant.setWindowSizeMemory(Duration.ofDays(30));
 ```
 
-### Maximizing the window
+Assistants on the same origin share a remembered position or size unless they have different ids.
 
-The window can cover the whole page, and come back to the size it had; Escape brings it back too:
+### Maximized
+
+The window can cover the whole page and return to its previous size; Escape returns it as well:
 
 ```java
 chatAssistant.setMaximized(true);
-chatAssistant.addMaximizedChangedListener(ev -> updateButton(ev.isMaximized()));
+chatAssistant.addMaximizedChangedListener(ev -> maximizeButton.setVisible(!ev.isMaximized()));
 ```
 
-### Showing the conversation inline
+### Inline
 
-Instead of a floating window opened from the FAB, the conversation can show in the assistant's own
-box, where the page lays it out, such as a side panel. The FAB is not shown; the page opens and
-closes the conversation, and hears when the user closes it:
+Instead of floating over the page, the conversation can be laid out by the view, for instance in a
+side panel. The button is not shown; the view opens and closes the conversation, and is told when
+the user closes it:
 
 ```java
 chatAssistant.setPresentation(ChatPresentation.INLINE);
@@ -209,73 +353,46 @@ helpButton.addClickListener(ev -> chatAssistant.setOpened(!chatAssistant.isOpene
 chatAssistant.addOpenedChangeListener(ev -> sidePanel.setVisible(ev.isOpened()));
 ```
 
-### Styling the window
+### Styling
 
-The window's resize handles are thin strips along its edges that take the pointer only while they
-can resize the window, so what the window shows can reach its edges. Without the window's padding,
-a component in it lays out its own spacing:
+The resize handles are thin strips along the window's edges that respond only where they can resize
+it, so the content can reach the edges. Without the window's padding, the content lays out its own
+spacing:
 
 ```java
 chatAssistant.addWindowThemeVariants(WindowVariant.NO_PADDING);
 chatAssistant.setResizeIndicatorsVisible(true);
-chatAssistant.setResizeIndicatorStyle(ResizeIndicatorStyle.GRIP); // or ARROW, the default
-chatAssistant.setResizeIndicatorsOnHover(true);                   // only while pointed at
+chatAssistant.setResizeIndicatorStyle(ResizeIndicatorStyle.GRIP); // ARROW by default
+chatAssistant.setResizeIndicatorsOnHover(true);
 ```
 
-The handles and the indicators can be restyled with the custom properties
+The handles and indicators can be restyled with the custom properties
 `--fc-chat-assistant-resize-edge-size`, `--fc-chat-assistant-resize-corner-size`,
 `--fc-chat-assistant-resize-indicator-color`, `--fc-chat-assistant-resize-indicator-size` and
 `--fc-chat-assistant-resize-indicator-thickness`.
 
-### Opening with the keyboard
+### Keyboard shortcut
 
-A key combination can open and close the window from anywhere on the page, as a click on the FAB
-does:
+A key combination opens and closes the window from anywhere on the page, as a click on the button
+does, and is announced to assistive technology. On a Mac, Alt is the Option key:
 
 ```java
 chatAssistant.setOpenShortcut(Key.KEY_K, KeyModifier.ALT, KeyModifier.SHIFT);
 ```
 
-### Unread messages
+### Desktop and mobile
 
-The FAB's badge shows the number given to `setUnreadMessages`. The page's title can show it too,
-as in "(3) Inbox", so that it can be seen from other tabs:
-
-```java
-chatAssistant.setUnreadCountInTitle(true);
-chatAssistant.setUnreadMessages(3);
-```
-
-### Showing something else in the window
-
-The window can show another component in place of the conversation, such as a home page with the
-ways to get help. The component fills the window without the padding of the conversation, and
-the conversation keeps its state while hidden:
-
-```java
-chatAssistant.setWindowContent(home); // show the home page
-chatAssistant.setWindowContent(null); // show the conversation again
-```
-
-To keep the header and the footer, show the component in place of the messages only:
-
-```java
-chatAssistant.setBodyComponent(details); // between the header and the footer
-chatAssistant.setBodyComponent(null);    // the messages again
-```
-
-### Responsive / mobile mode
-
-In `MOBILE` mode the chat opens as a full-screen dialog. Set a breakpoint to switch automatically
-between desktop (anchored popover) and mobile as the viewport crosses it:
+In mobile mode the window opens as a full-screen dialog. With a breakpoint, the component switches
+between both modes as the viewport crosses it:
 
 ```java
 ChatAssistant<Message> chatAssistant = ChatAssistant.<Message>builder()
-    .mobileBreakpoint(768) // auto-switch to mobile below 768px (auto-switching is opt-in)
+    .mobileBreakpoint(768)
     .build();
 
-chatAssistant.addModeChangedListener(ev -> Notification.show("Now in " + ev.getMode() + " mode"));
-chatAssistant.setMode(ChatAssistantMode.MOBILE); // or switch manually
+chatAssistant.addModeChangedListener(ev -> adjustLayout(ev.getMode()));
+chatAssistant.addScreenSizeListener(500, null, ev -> compactHeader(ev.getDirection()));
+chatAssistant.setMode(ChatAssistantMode.MOBILE); // or set the mode explicitly
 ```
 
 ## Special configuration when using Spring
