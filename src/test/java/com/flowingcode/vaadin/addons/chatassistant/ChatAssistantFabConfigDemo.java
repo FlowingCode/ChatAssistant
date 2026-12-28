@@ -28,6 +28,8 @@ import com.flowingcode.vaadin.addons.chatassistant.model.ResizeIndicatorStyle;
 import com.flowingcode.vaadin.addons.chatassistant.model.WindowVariant;
 import com.flowingcode.vaadin.addons.demo.DemoSource;
 import com.flowingcode.vaadin.addons.demo.SourcePosition;
+import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.KeyModifier;
 import com.vaadin.flow.component.avatar.Avatar;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.dependency.CssImport;
@@ -268,6 +270,43 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
     Button showChat =
         new Button("Show the conversation", ev -> chatAssistant.setWindowContent(null));
 
+    // The size the user gives the window can outlive the page, in the browser's local storage
+    Button sizeMemory =
+        new Button(
+            "Toggle size memory",
+            ev -> {
+              chatAssistant.setWindowSizeMemory(
+                  chatAssistant.getWindowSizeMemory().isZero() ? Duration.ofDays(30) : Duration.ZERO);
+              Notification.show(
+                  chatAssistant.getWindowSizeMemory().isZero()
+                      ? "The window forgets its size on reload"
+                      : "Resize the window and reload: it keeps its size for 30 days");
+            });
+    // A key combination opens and closes the window from anywhere on the page
+    boolean[] shortcut = {false};
+    Button openShortcut =
+        new Button(
+            "Toggle Alt+Shift+K",
+            ev -> {
+              shortcut[0] = !shortcut[0];
+              if (shortcut[0]) {
+                chatAssistant.setOpenShortcut(Key.KEY_K, KeyModifier.ALT, KeyModifier.SHIFT);
+              } else {
+                chatAssistant.setOpenShortcut(null);
+              }
+              Notification.show(
+                  shortcut[0] ? "Alt+Shift+K opens and closes the window" : "No shortcut");
+            });
+    // The unread count can show in front of the page's title, so other tabs see it
+    Button titleCount =
+        new Button(
+            "Toggle unread count in the title",
+            ev -> {
+              boolean shown = !chatAssistant.isUnreadCountInTitle();
+              chatAssistant.setUnreadCountInTitle(shown);
+              chatAssistant.setUnreadMessages(shown ? 3 : 0);
+            });
+
     // Seed the conversation and open the window so the styling and resize hints are visible.
     chatAssistant.sendMessage(
         Message.builder()
@@ -285,6 +324,7 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
         section("Message", greet, reply),
         section("Actions", actions, noActions),
         section("Window content", showHome, showChat, noPadding, showDetails),
+        section("Page", sizeMemory, openShortcut, titleCount),
         chatAssistant);
   }
 
