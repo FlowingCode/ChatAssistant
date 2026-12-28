@@ -843,8 +843,8 @@ public class ChatAssistant<T extends Message> extends Div {
   /**
    * Shows a short message next to the FAB, like a speech bubble: a greeting, or the preview of a
    * reply that arrived while the chat window was closed. Its time stops running while the pointer
-   * or the keyboard focus is on it. Clicking it runs its {@link FabMessage#getOnClick() action},
-   * which opens the chat window by default, and its close button or Escape dismisses it. A message
+   * or the keyboard focus is on it. Clicking it runs the action the message was built with, which
+   * opens the chat window by default, and its close button or Escape dismisses it. A message
    * shown while another is on screen replaces it, and opening the chat window hides it. Nothing is
    * shown while the chat window or the {@link #openFabMenu() menu of actions} is open.
    *
