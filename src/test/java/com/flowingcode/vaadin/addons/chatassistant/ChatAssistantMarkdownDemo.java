@@ -51,6 +51,7 @@ public class ChatAssistantMarkdownDemo extends VerticalLayout {
     // Text area used to compose the assistant's answer, prefilled with a Markdown sample to send.
     TextArea message = new TextArea();
     message.setLabel("Enter a message from the assistant (try using Markdown)");
+    message.setPlaceholder("# A heading, **bold**, *italic*, `code` and - lists");
     message.setWidthFull();
     message.addClassName("demo-composer");
     message.setValue(

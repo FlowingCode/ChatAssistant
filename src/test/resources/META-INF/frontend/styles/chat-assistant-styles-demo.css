@@ -95,6 +95,6 @@
 
 /* Room for a few lines of a message, growing up to a limit as more is written */
 .demo-composer {
-  min-height: 6rem;
-  max-height: 11rem;
+  min-height: 8.5rem;
+  max-height: 14rem;
 }

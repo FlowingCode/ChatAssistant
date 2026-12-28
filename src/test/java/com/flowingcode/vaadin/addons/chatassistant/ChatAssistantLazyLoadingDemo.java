@@ -86,6 +86,7 @@ public class ChatAssistantLazyLoadingDemo extends VerticalLayout {
     // Text area used to compose the assistant's answer.
     TextArea message = new TextArea();
     message.setLabel("Enter a message from the assistant");
+    message.setPlaceholder("Write a message for the assistant to send");
     message.setWidthFull();
     message.addClassName("demo-composer");
     message.addKeyPressListener(

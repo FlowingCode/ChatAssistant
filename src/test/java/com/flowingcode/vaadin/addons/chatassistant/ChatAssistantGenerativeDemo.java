@@ -94,6 +94,7 @@ public class ChatAssistantGenerativeDemo extends VerticalLayout {
     // Text area pre-filled with the answer that will be streamed.
     TextArea message = new TextArea();
     message.setLabel("Enter a message from the assistant");
+    message.setPlaceholder("Write the answer the assistant streams word by word");
     message.setWidthFull();
     message.addClassName("demo-composer");
     message.setValue(sampleText);
