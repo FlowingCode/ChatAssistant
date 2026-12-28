@@ -206,11 +206,17 @@ function fcChatAssistantPositionMemory(root, fab) {
     };
 }
 
+function fcChatAssistantOnMac() {
+    return /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+}
+
 // Whether a key press is the assistant's open shortcut: its key, by place or by value, with exactly
 // its modifiers. AltGr, which some systems report as Control and Alt, types characters instead, as
-// does an input method composing text.
+// does an input method composing text. A Mac has no AltGr: browsers report Option as one, and it is
+// the Alt of the shortcut there.
 function fcChatAssistantIsOpenShortcut(root, e) {
-    if (e.repeat || e.defaultPrevented || e.isComposing || e.getModifierState?.('AltGraph')
+    const altGr = e.getModifierState?.('AltGraph') && !fcChatAssistantOnMac();
+    if (e.repeat || e.defaultPrevented || e.isComposing || altGr
             || !root.hasAttribute('open-shortcut')) {
         return false;
     }
