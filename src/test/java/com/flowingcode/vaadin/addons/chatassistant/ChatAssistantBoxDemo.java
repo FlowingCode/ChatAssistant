@@ -23,13 +23,12 @@ import com.flowingcode.vaadin.addons.chatassistant.model.FabPosition;
 import com.flowingcode.vaadin.addons.chatassistant.model.Message;
 import com.flowingcode.vaadin.addons.demo.DemoSource;
 import com.flowingcode.vaadin.addons.demo.SourcePosition;
-import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.html.Div;
-import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.icon.SvgIcon;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
+import com.vaadin.flow.component.radiobutton.RadioButtonGroup;
 import com.vaadin.flow.router.PageTitle;
 import com.vaadin.flow.router.Route;
 import java.time.LocalDateTime;
@@ -54,26 +53,31 @@ public class ChatAssistantBoxDemo extends VerticalLayout {
     // Seed the conversation with a greeting.
     chatAssistant.sendMessage(
         Message.builder()
-            .content("Use the buttons to move me around the box.")
+            .content("Choose a corner to move me around the box.")
             .messageTime(LocalDateTime.now())
             .name("Assistant")
             .avatar("chatbot.png")
             .build());
 
     // Move the FAB to each corner of the box.
-    HorizontalLayout controls =
-        new HorizontalLayout(
-            new Button("Top left", ev -> chatAssistant.setFabPosition(FabPosition.TOP_LEFT)),
-            new Button("Top right", ev -> chatAssistant.setFabPosition(FabPosition.TOP_RIGHT)),
-            new Button("Bottom left", ev -> chatAssistant.setFabPosition(FabPosition.BOTTOM_LEFT)),
-            new Button(
-                "Bottom right", ev -> chatAssistant.setFabPosition(FabPosition.BOTTOM_RIGHT)));
-    controls.getStyle().set("flex-wrap", "wrap");
+    RadioButtonGroup<FabPosition> corner =
+        new RadioButtonGroup<>(
+            "Corner",
+            FabPosition.TOP_LEFT,
+            FabPosition.TOP_RIGHT,
+            FabPosition.BOTTOM_LEFT,
+            FabPosition.BOTTOM_RIGHT);
+    corner.setItemLabelGenerator(
+        position -> switch (position) {
+          case TOP_LEFT -> "Top left";
+          case TOP_RIGHT -> "Top right";
+          case BOTTOM_LEFT -> "Bottom left";
+          default -> "Bottom right";
+        });
+    corner.setValue(FabPosition.BOTTOM_RIGHT);
+    corner.addValueChangeListener(ev -> chatAssistant.setFabPosition(ev.getValue()));
 
     // A visible, relatively-positioned box that hosts the non-fixed FAB.
-    Span description =
-        new Span(
-            "The FAB is not anchored to the viewport but positioned relative to this box. This behaviour disables dragging.");
     Div box = new Div(chatAssistant);
     box.getStyle()
         .set("position", "relative")
@@ -82,6 +86,11 @@ public class ChatAssistantBoxDemo extends VerticalLayout {
         .setWidth("600px")
         .setHeight("400px");
 
-    add(controls, description, box);
+    add(
+        DemoSection.grid(
+            new DemoSection(VaadinIcon.GRID_SMALL, "FAB in a box",
+                "Placed in the box below instead of the viewport, so it cannot be dragged",
+                corner).wide()),
+        box);
   }
 }

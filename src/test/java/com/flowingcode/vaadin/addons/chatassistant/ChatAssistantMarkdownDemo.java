@@ -26,6 +26,7 @@ import com.google.common.base.Strings;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.icon.SvgIcon;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.router.PageTitle;
@@ -50,7 +51,8 @@ public class ChatAssistantMarkdownDemo extends VerticalLayout {
     // Text area used to compose the assistant's answer, prefilled with a Markdown sample to send.
     TextArea message = new TextArea();
     message.setLabel("Enter a message from the assistant (try using Markdown)");
-    message.setSizeFull();
+    message.setWidthFull();
+    message.addClassName("demo-composer");
     message.setValue(
         "# Heading\n\n"
             + "Some **bold** and *italic* text, with `inline code`.\n\n"
@@ -88,6 +90,10 @@ public class ChatAssistantMarkdownDemo extends VerticalLayout {
             .build());
     chatAssistant.setOpened(true);
 
-    add(message, chat, chatAssistant);
+    add(
+        DemoSection.grid(
+            new DemoSection(VaadinIcon.TEXT_LABEL, "Markdown",
+                "Messages render headings, emphasis, lists and code", message, chat).wide()),
+        chatAssistant);
   }
 }

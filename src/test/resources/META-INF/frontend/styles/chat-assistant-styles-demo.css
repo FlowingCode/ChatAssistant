@@ -88,3 +88,13 @@
   align-items: center;
   gap: var(--lumo-space-s, 0.5rem);
 }
+
+.demo-section-wide {
+  grid-column: 1 / -1;
+}
+
+/* Room for a few lines of a message, growing up to a limit as more is written */
+.demo-composer {
+  min-height: 6rem;
+  max-height: 11rem;
+}

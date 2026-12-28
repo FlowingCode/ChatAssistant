@@ -86,7 +86,8 @@ public class ChatAssistantLazyLoadingDemo extends VerticalLayout {
     // Text area used to compose the assistant's answer.
     TextArea message = new TextArea();
     message.setLabel("Enter a message from the assistant");
-    message.setSizeFull();
+    message.setWidthFull();
+    message.addClassName("demo-composer");
     message.addKeyPressListener(
         ev -> {
           if (Strings.isNullOrEmpty(chatAssistant.getWhoIsTyping())) {
@@ -126,7 +127,14 @@ public class ChatAssistantLazyLoadingDemo extends VerticalLayout {
 
     chatAssistant.setOpened(true);
 
-    add(message, lazyLoadingData, chat, chatAssistant);
+    add(
+        DemoSection.grid(
+            new DemoSection(VaadinIcon.PAPERPLANE, "Send a message",
+                "Write what the assistant says", message, chat).wide(),
+            new DemoSection(VaadinIcon.DATABASE, "Lazy loading",
+                "The window asks for messages page by page as you scroll up", lazyLoadingData)
+                .wide()),
+        chatAssistant);
   }
 
   /** Sample conversation (an excerpt from Hamlet) used to populate the lazy data provider. */

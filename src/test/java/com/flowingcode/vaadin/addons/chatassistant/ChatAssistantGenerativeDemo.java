@@ -27,7 +27,7 @@ import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.dependency.CssImport;
 import com.vaadin.flow.component.icon.SvgIcon;
-import com.vaadin.flow.component.orderedlayout.HorizontalLayout;
+import com.vaadin.flow.component.icon.VaadinIcon;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.component.textfield.TextArea;
 import com.vaadin.flow.data.renderer.ComponentRenderer;
@@ -94,7 +94,8 @@ public class ChatAssistantGenerativeDemo extends VerticalLayout {
     // Text area pre-filled with the answer that will be streamed.
     TextArea message = new TextArea();
     message.setLabel("Enter a message from the assistant");
-    message.setSizeFull();
+    message.setWidthFull();
+    message.addClassName("demo-composer");
     message.setValue(sampleText);
     message.addKeyPressListener(
         ev -> {
@@ -172,10 +173,13 @@ public class ChatAssistantGenerativeDemo extends VerticalLayout {
             .build());
     chatAssistant.setOpened(true);
 
-    HorizontalLayout row = new HorizontalLayout(chat, chatWithThinking);
-    row.getStyle().set("flex-wrap", "wrap");
 
-    add(message, row, chatAssistant);
+    add(
+        DemoSection.grid(
+            new DemoSection(VaadinIcon.MAGIC, "Generated answer",
+                "The answer appears word by word, as a language model streams it", message, chat,
+                chatWithThinking).wide()),
+        chatAssistant);
   }
 
   @Override

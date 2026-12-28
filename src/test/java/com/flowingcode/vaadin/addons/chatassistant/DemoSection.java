@@ -50,6 +50,12 @@ class DemoSection extends Div {
     add(header, body);
   }
 
+  /** Makes the card take the whole row, as one with room to write in */
+  DemoSection wide() {
+    addClassName("demo-section-wide");
+    return this;
+  }
+
   /** The cards of a demo, side by side where there is room for them. */
   static Div grid(DemoSection... sections) {
     Div grid = new Div(sections);
