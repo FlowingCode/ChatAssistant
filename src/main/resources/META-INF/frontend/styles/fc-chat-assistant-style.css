@@ -333,19 +333,11 @@ vaadin-dialog-overlay.fc-chat-assistant-dialog::part(content) {
 .fc-chat-assistant-resize-handle[edge='bottom-left']  { bottom: 0; left: 0; }
 .fc-chat-assistant-resize-handle[edge='bottom-right'] { bottom: 0; right: 0; }
 
-/* A maximized window covers the page: no room around it (Vaadin 24 places the overlay, Vaadin 25
-   insets it by a custom property) and no rounded corners */
-vaadin-dialog-overlay.fc-chat-assistant-maximized {
-    inset: 0;
-}
-
-vaadin-dialog.fc-chat-assistant-maximized {
-    --vaadin-overlay-viewport-inset: 0px;
-}
-
+/* A maximized window covers the page as the dialog of mobile mode does, within the same margin. A
+   page that wants both edge to edge sets --vaadin-overlay-viewport-inset: 0px on
+   vaadin-dialog.fc-chat-assistant-dialog (Vaadin 25), or inset: 0 on its overlay (Vaadin 24) */
 vaadin-dialog-overlay.fc-chat-assistant-maximized::part(overlay),
 vaadin-dialog.fc-chat-assistant-maximized::part(overlay) {
-    border-radius: 0;
     max-width: none;
     max-height: none;
 }
