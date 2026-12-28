@@ -210,14 +210,23 @@
     --vaadin-avatar-size: 2em;
 }
 
+/* Long texts end in an ellipsis: two lines of title, four of description */
 .fc-chat-assistant-fab-menu-text {
-    display: block;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
     font-weight: 600;
     overflow-wrap: anywhere;
 }
 
 .fc-chat-assistant-fab-menu-description {
-    display: block;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    overflow: hidden;
     overflow-wrap: anywhere;
     font-size: var(--lumo-font-size-xs, var(--aura-font-size-xs, 0.75rem));
     color: var(--lumo-secondary-text-color, var(--vaadin-text-color-secondary, rgba(0, 0, 0, 0.6)));

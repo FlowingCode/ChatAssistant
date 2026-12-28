@@ -161,6 +161,16 @@ public class ChatAssistantFabConfigDemo extends VerticalLayout {
                           .onClick(() -> Notification.show("Open the support conversation"))
                           .build(),
                       FabAction.builder()
+                          .text("Report a problem with an order that was delivered late or"
+                              + " arrived incomplete")
+                          .description("Tell us the order number and what happened, and the"
+                              + " team that handles deliveries will look into it, contact the"
+                              + " carrier and get back to you with a solution, usually within"
+                              + " two working days, or sooner when the order is urgent")
+                          .icon(VaadinIcon.TRUCK.create())
+                          .onClick(() -> Notification.show("Open the order form"))
+                          .build(),
+                      FabAction.builder()
                           .text("Documentation")
                           .icon(VaadinIcon.BOOK.create())
                           .onClick(() -> Notification.show("Open the documentation"))
