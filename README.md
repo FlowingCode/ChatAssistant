@@ -6,27 +6,39 @@
 
 # Chat Assistant Add-on
 
-Vaadin Add-on that displays a chat assistant floating window using [Material UI's FAB](https://mui.com/material-ui/react-floating-action-button/) and Vaadin web components.
+Vaadin Add-on that displays a chat assistant in a floating window opened from a floating action
+button (FAB), built with Vaadin web components.
+
+<p align="center">
+  <img src="docs/chat-assistant.png" width="880"
+    alt="The chat window with its default look, a customized one with several participants, and the FAB showing a reply next to it">
+</p>
 
 ## Features
 
 * Send messages from the user or programmatically, and listen for messages written by the user.
 * Toggle the chat window open/closed, or open it as a full-screen dialog on mobile.
 * Markdown rendering, lazy loading via a `DataProvider`, and streaming ("generative") answers.
+* Custom message renderers, header, footer and body, to make the window look like your app.
 * Customizable floating action button (FAB): icon, size, color (`FabVariant` theme variants),
   corner position and margin, draggable or fixed, and viewport- or container-anchored placement.
-* A short message next to the FAB, like a speech bubble, that invites the user to open the chat
-  and goes away after a while, when dismissed or when the chat window opens.
+* A short message next to the FAB, like a speech bubble, such as a greeting or the preview of a
+  reply, with who sends it and what clicking it does.
+* A menu of actions offered from the FAB instead of opening the window.
 * Another component in the chat window in place of the conversation, such as a home page.
-* Resizable chat window with eight drag handles, optional resize direction indicators, and
-  configurable initial size with min/max bounds.
+* A maximized window over the whole page, or the conversation shown inline where the page lays
+  it out, such as a side panel.
+* Resizable chat window with drag handles along its edges, optional resize indicators, and
+  configurable initial size with min/max bounds, remembered across page loads if wanted.
+* A key combination that opens and closes the window from anywhere on the page.
+* The unread count on the FAB's badge, and in front of the page's title for other tabs.
 * Responsive desktop/mobile modes with optional breakpoint-based auto-switching, plus listeners for
   mode changes and for the chat window crossing a size threshold.
 * A fluent `ChatAssistant.builder()` to configure everything declaratively.
 
 ## Supported versions
 
-Supported versions: Vaadin 24-25 (add-on version 4.x)
+Supported versions: Vaadin 24-25 (add-on version 5.x)
 
 ## Online demo
 
