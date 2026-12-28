@@ -584,14 +584,18 @@ function fcChatAssistantPlaceFabMessage(item) {
         const below = rect.top < window.innerHeight - rect.bottom;
         next.toggleAttribute('below', below);
         next.toggleAttribute('start', rect.left + rect.width / 2 < window.innerWidth / 2);
-        // The menu's padding, which holds the shadows of its actions, takes room too
-        const padding = next.classList.contains('fc-chat-assistant-fab-menu') ? 32 : 0;
+        // The menu's padding holds the shadows of its actions: it takes room, and it may go off
+        // screen where only what it holds must not
+        const inset = next.classList.contains('fc-chat-assistant-fab-menu')
+            ? Number.parseFloat(getComputedStyle(next).paddingLeft) || 0 : 0;
         next.style.maxHeight = Math.max(0, (below ? window.innerHeight - rect.bottom : rect.top)
-            - 12 - margin + padding) + 'px';
+            - 12 - margin + 2 * inset) + 'px';
         next.style.translate = '';
         const placed = next.getBoundingClientRect();
-        const shift = placed.left < margin ? margin - placed.left
-            : placed.right > window.innerWidth - margin ? window.innerWidth - margin - placed.right : 0;
+        const left = placed.left + inset;
+        const right = placed.right - inset;
+        const shift = left < margin ? margin - left
+            : right > window.innerWidth - margin ? window.innerWidth - margin - right : 0;
         if (shift) {
             next.style.translate = shift + 'px 0';
         }
