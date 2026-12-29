@@ -426,8 +426,10 @@ public class ChatAssistantLogicTest {
     assertTrue(second.isVisible());
   }
 
+  // With a session, as components may call JavaScript as soon as they are attached
   private static UI currentUI() {
     final UI ui = new UI();
+    ui.getInternals().setSession(lockedSession());
     UI.setCurrent(ui);
     return ui;
   }
@@ -897,8 +899,7 @@ public class ChatAssistantLogicTest {
 
   // A dialog opens in a UI
   private ChatAssistant<Message> attachedChatAssistant() {
-    final UI ui = new UI();
-    UI.setCurrent(ui);
+    final UI ui = currentUI();
     final ChatAssistant<Message> chat = newChatAssistant();
     ui.add(chat);
     return chat;
@@ -1012,8 +1013,6 @@ public class ChatAssistantLogicTest {
   @Test
   public void eachOpeningDeliversTheWindowSizeOnce() {
     final ChatAssistant<Message> chat = attachedChatAssistant();
-    // Running what waits for the response takes the session's lock
-    chat.getUI().orElseThrow().getInternals().setSession(lockedSession());
     chat.addScreenSizeListener(500, null, ev -> {});
     chat.setMaximized(true);
     sizeObservations(chat);
